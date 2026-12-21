@@ -86,6 +86,25 @@ Bash scripts can source `mo` to include the functionality in their own routines.
 To allow it to work this way, you either should source the file (`. "lib/mo"`) or make it executable (`chmod +x lib/mo`) and run it from your scripts.
 
 
+### With a Package Manager
+
+[bpm](https://github.com/bpm-rocks/bpm) (2.x) installs the `mo` command into `bpm-modules/.bin/` and lets scripts load the `mo` function.
+
+    bpm install mo
+
+    # In a script
+    . bpm
+    bpm::include mo
+    echo "Hi {{NAME}}" | NAME=you mo
+
+`bpm bundle` can not build `mo` into a bundled script because `mo` runs a few commands when it is loaded; install it as a dependency instead.
+
+[bpkg](https://github.com/bpkg/bpkg) installs `mo` into `deps/bin/` for a project, or into `~/.local/bin/` (`/usr/local/bin/` for root) with `-g`.
+
+    bpkg install tests-always-included/mo
+    bpkg install -g tests-always-included/mo
+
+
 How to Use
 ----------
 

@@ -2028,7 +2028,7 @@ mo::tokenizeTagContentsSingleQuote() {
 
 # Save the original command's path for usage later
 MO_ORIGINAL_COMMAND="$(cd "${BASH_SOURCE[0]%/*}" || exit 1; pwd)/${BASH_SOURCE[0]##*/}"
-MO_VERSION="3.1.0"
+MO_VERSION="3.2.0"
 
 # If sourced, load all functions.
 # If executed, perform the actions as expected.

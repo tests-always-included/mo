@@ -11,3 +11,18 @@ jobs:
         run: ./run-tests
       - name: Run against spec
         run: ./run-spec
+      - name: Check bpkg.json is valid JSON
+        run: python3 -m json.tool bpkg.json > /dev/null
+      - name: Check bpm install and bpm::include
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/bpm-rocks/bpm/master/bpm -o "$RUNNER_TEMP/bpm"
+          chmod 755 "$RUNNER_TEMP/bpm"
+          export PATH="$RUNNER_TEMP:$PATH"
+          project=$(mktemp -d)
+          printf '[package]\nname=mo-check\n' > "$project/bpm.ini"
+          cd "$project"
+          bpm install mo "$GITHUB_WORKSPACE"
+          result=$(echo 'Hi {{NAME}}' | NAME=x bash -c '. bpm; bpm::include mo; mo')
+          test "$result" = "Hi x"
+          result=$(echo 'Hi {{NAME}}' | NAME=y bpm-modules/.bin/mo)
+          test "$result" = "Hi y"
