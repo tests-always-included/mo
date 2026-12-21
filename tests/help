@@ -33,7 +33,7 @@ Options:
          Fail when a function returns a non-zero status code instead of
          silently ignoring it. Alternately, set MO_FAIL_ON_FUNCTION to a
          non-empty value.
-   -f, --fail-on-file
+   -f, -p, --fail-on-file
          Fail when a file (from command-line or partial) does not exist.
          Alternately, set MO_FAIL_ON_FILE to a non-empty value.
    -e, --false
@@ -87,14 +87,14 @@ MO_STANDALONE_CONTENT - The unparsed content that preceeded the current tag.
     met, then this will be reset to $'\n'.
 MO_UNPARSED - Template content yet to make it through the parser.
 
-Mo is under a MIT style licence with an additional non-advertising clause.
-See LICENSE.md for the full text.
+Mo is under an MIT style license with additional non-advertising and
+acknowledgment clauses. See LICENSE.md for the full text.
 
 This is open source!  Please feel free to contribute.
 
 https://github.com/tests-always-included/mo
 
-MO_VERSION=3.2.0
+MO_VERSION=4.0.0
 EOF
 }
 

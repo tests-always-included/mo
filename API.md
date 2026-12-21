@@ -1,7 +1,7 @@
 API / Function Documentation
 ============================
 
-This documentation is generated automatically from the source of [mo] thanks to [tomdoc.sh].
+This documentation is generated automatically from the source of [libmo] thanks to [tomdoc.sh].
 
 
 `mo()`
@@ -318,7 +318,32 @@ Internal: Determine if a variable is assigned, even if it is assigned an empty v
 
 Can not use logic like this in case invalid variable names are passed.      [[ "${!1-a}" == "${!1-b}" ]]
 
+Using logic like this gives false positives. Also, this is not supported on Bash 3.2 and the script parsing will error before any commands are executed.      [[ -v "$a" ]]
+
+Declaring a variable is not the same as assigning the variable.      export x
+      declare -p x   # Output: declare -x x
+                     # Bash 3.2 returns error code 1 and outputs:
+                     # bash: declare: x: not found
+      export y=""
+      declare -p y   # Output: declare -x y=""
+      unset z
+      declare -p z   # Error code 1 and output: bash: declare: z: not found
+
 Returns true (0) if the variable is set, 1 if the variable is unset.
+
+Bash 4.2 and newer.
+
+
+`mo::isVarSet()`
+----------------
+
+Internal: Determine if a variable is assigned, even if it is assigned an empty value. See the version above.
+
+* $1 - Variable name to check.
+
+Returns true (0) if the variable is set, 1 if the variable is unset.
+
+Bash 3.2 to 4.1, which do not support `test -v`.
 
 
 `mo::isTruthy()`
@@ -330,6 +355,24 @@ Internal: Determine if a value is considered truthy.
 * $2 - Invert the value, either "true" or "false"
 
 Returns true (0) if truthy, 1 otherwise.
+
+
+`mo::evaluateCommandTokens()`
+-----------------------------
+
+Internal: Combine the command tokens (PAREN, BRACE) in a token list
+
+* $1 - Destination variable name, receives an array
+* $2-@ - Tokens to combine, as type and name/value pairs
+
+Parenthesis are evaluated, concatenated, and become a NAME. Braces are evaluated, concatenated, and become a VALUE. The result only has NAME and VALUE tokens.
+
+Sample call:
+
+      mo::evaluateCommandTokens dest VALUE "URL." NAME . PAREN 2
+      # dest is now (NAME "URL.a") when the current value is "a"
+
+Returns nothing.
 
 
 `mo::evaluate()`
@@ -434,7 +477,7 @@ Internal: Join / implode an array
 
 * $1    - Variable name to receive the joined content
 * $2    - Joiner
-* $3-@ - Elements to join
+* $3-@ - Elements to join, may be none
 
 Returns nothing.
 
@@ -606,11 +649,5 @@ Internal: Get the contents of a tag in single quotes. Only gets the raw value.
 Returns nothing.
 
 
-`MO_ORIGINAL_COMMAND`
----------------------
-
-Save the original command's path for usage later
-
-
-[mo]: ./mo
+[libmo]: ./libmo
 [tomdoc.sh]: https://github.com/tests-always-included/tomdoc.sh

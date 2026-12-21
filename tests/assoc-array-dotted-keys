@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+requireAssociativeArrays
+
+# Issue #78: keys of associative arrays may have dots.
+declare -A hosts=([foo.com]="1.2.3.4")
+template() {
+    cat <<'EOF2'
+{{#hosts}}
+{{@key}} {{.}}
+{{/hosts}}
+{{hosts.foo.com}}
+EOF2
+}
+expected() {
+    cat <<'EOF2'
+foo.com 1.2.3.4
+1.2.3.4
+EOF2
+}
+
+runTest

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Checks how the mo command and the libmo library load and run: running the
+# command, sourcing it, sourcing the library and running it from the folder
+# that has it (issue #80).
+cd "${0%/*}" || exit 1
+cd .. || exit 1
+
+failed=false
+
+check() {
+    local name=$1 expected=$2 actual=$3
+
+    if [[ "$actual" != "$expected" ]]; then
+        echo "Failure: $name"
+        echo "Expected: $expected"
+        echo "Actual: $actual"
+        failed=true
+    fi
+}
+
+check "run, stdin" "Hi x" "$(echo 'Hi {{NAME}}' | NAME=x ./mo 2>&1)"
+check "run, file argument" "value" "$(printf '{{VAR}}' > "${TMPDIR:-/tmp}/mo-test.$$"; VAR=value ./mo "${TMPDIR:-/tmp}/mo-test.$$" 2>&1; rm -f "${TMPDIR:-/tmp}/mo-test.$$")"
+check "exit code of an error" "1" "$(echo '{{/x}}' | ./mo > /dev/null 2>&1; echo $?)"
+check "errors only go to stderr" "" "$(echo '{{/x}}' | ./mo 2> /dev/null)"
+check "source mo runs nothing" "" "$(echo '{{NAME}}' | NAME=x bash -c '. ./mo; . ./mo --help' 2>&1)"
+check "source mo, then mo" "Hi x" "$(echo 'Hi {{NAME}}' | NAME=x bash -c '. ./mo; mo' 2>&1)"
+check "source libmo runs nothing" "" "$(echo '{{NAME}}' | NAME=x bash -c '. ./libmo' 2>&1)"
+check "source libmo, then mo" "Hi x" "$(echo 'Hi {{NAME}}' | NAME=x bash -c '. ./libmo; mo' 2>&1)"
+check "source libmo, MO_VERSION" "$(./mo --help | tail -n 1)" "$(bash -c '. ./libmo; echo "MO_VERSION=$MO_VERSION"')"
+check "help from the folder that has mo (#80)" "MO_VERSION=" "$(bash mo --help 2>&1 | tail -n 1 | cut -c 1-11)"
+check "run from the folder that has mo (#80)" "works" "$(echo works | bash mo 2>&1)"
+check "help when sourced by name (#80)" "MO_VERSION=" "$(bash -c '. mo; mo --help' 2>&1 | tail -n 1 | cut -c 1-11)"
+
+if $failed; then
+    exit 1
+fi

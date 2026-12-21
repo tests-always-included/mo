@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+# -f is the short option shown in --help; -p also works.
+export returnCode=1
+export template="{{> fixtures/partial-missing.partial}}"
+export expected=$'ERROR: No such file: partial-missing.partial\n'
+
+arguments=(-f)
+runTest || exit 1
+arguments=(-p)
+runTest

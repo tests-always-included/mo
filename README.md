@@ -1,94 +1,39 @@
 Mo - Mustache Templates in Bash
 ===============================
 
-[Mustache] templates are simple, logic-less templates.  Because of their simplicity, they are able to be ported to many languages.  The syntax is quite simple.
+`mo` fills in [Mustache] templates with data from the Bash environment. It is written in pure Bash, runs on Bash 3.2 and newer, and is a single file that you can run as a command or load into your own scripts.
 
+    $ cat demo/fun-trip.mo
     Hello, {{NAME}}.
 
     I hope your {{TIME_PERIOD}} was fun.
 
-The above file is [`demo/fun-trip.mo`](demo/fun-trip.mo).  Let's try using this template some data from bash's environment.  Go to your checked out copy of the project and run a command like this:
-
-    NAME=Tyler TIME_PERIOD=weekend ./mo demo/fun-trip.mo
-
-Your result?
-
+    $ NAME=Tyler TIME_PERIOD=weekend ./mo demo/fun-trip.mo
     Hello, Tyler.
 
     I hope your weekend was fun.
 
-This bash version supports conditionals, functions (both as filters and as values), as well as indexed arrays (for iteration).  You are able to leverage these additional features by adding more information into the environment.  It is easiest to do this when you source `mo`.  See the [demo scripts](demo/) for further examples.
-
-
-Requirements
-------------
-
-* Bash 3.x (the aim is to make it work on Macs)
-* The "coreutils" package (`basename` and `cat`)
-* ... that's it.  Why?  Because bash **can**!
-
-If you intend to develop this and run the official specs, you also need node.js.
+Sections, loops over arrays, functions, partials and more are described below. The [demo scripts](demo/) have more examples.
 
 
 Installation
 ------------
 
-There are a few ways you can install this tool.  How you install it depends on how you want to use it.
+### Download the file
 
+`mo` is one self-contained file. Put it in a folder in your `PATH`, such as `~/.local/bin/` or `/usr/local/bin/`.
 
-### Globally; For Everyone
-
-You can install this file in `/usr/local/bin/` or `/usr/bin/` by simply downloading it, changing the permissions, then moving it to the right location.  Double check that your system's PATH includes the destination folder, otherwise users may have a hard time starting the command.
-
-    # Download
     curl -sSL https://raw.githubusercontent.com/tests-always-included/mo/master/mo -o mo
-
-    # Make executable
     chmod +x mo
-
-    # Move to the right folder
-    sudo mv mo /usr/local/bin/
-
-    # Test
-    echo "works" | mo
-
-
-### Locally; For Yourself
-
-This is very similar to installing it globally but it does not require root privileges.  It is very important that your PATH includes the destination folder otherwise it won't work.  Some local folders that are typically used are `~/bin/` and `~/.local/bin/`.
-
-    # Download
-    curl -sSL https://raw.githubusercontent.com/tests-always-included/mo/master/mo -o mo
-
-    # Make executable
-    chmod +x mo
-
-    # Ensure destination folder exists
-    mkdir -p ~/.local/bin/
-
-    # Move to the right folder
     mv mo ~/.local/bin/
-
-    # Test
     echo "works" | mo
 
-
-### As A Library; For A Tool
-
-Bash scripts can source `mo` to include the functionality in their own routines.  This usage typically would have `mo` saved to a `lib/` folder in an application and your other scripts would use `. lib/mo` to bring it into your project.
-
-    # Download
-    curl -sSL https://raw.githubusercontent.com/tests-always-included/mo/master/mo -o mo
-
-    # Move into your project folder
-    mv mo ~/projects/amazing-things/lib/
-
-To allow it to work this way, you either should source the file (`. "lib/mo"`) or make it executable (`chmod +x lib/mo`) and run it from your scripts.
+To pin a release, use the tag instead of `master`, such as `.../mo/4.0.0/mo`. The same file can be copied into a project and sourced; see [Using mo in a script](#using-mo-in-a-script).
 
 
-### With a Package Manager
+### bpm
 
-[bpm](https://github.com/bpm-rocks/bpm) (2.x) installs the `mo` command into `bpm-modules/.bin/` and lets scripts load the `mo` function.
+[bpm](https://github.com/bpm-rocks/bpm) 2.x installs the `mo` command into `bpm-modules/.bin/` and lets scripts load the `mo` function.
 
     bpm install mo
 
@@ -97,262 +42,215 @@ To allow it to work this way, you either should source the file (`. "lib/mo"`) o
     bpm::include mo
     echo "Hi {{NAME}}" | NAME=you mo
 
-`bpm bundle` can not build `mo` into a bundled script because `mo` runs a few commands when it is loaded; install it as a dependency instead.
+`bpm::include mo` loads `libmo`, which only defines functions and variables. `bpm bundle` can build `mo` into your own single-file script: list `mo` in your `bpm.ini` `[dependencies]` and keep the `bpm::include mo` line.
 
-[bpkg](https://github.com/bpkg/bpkg) installs `mo` into `deps/bin/` for a project, or into `~/.local/bin/` (`/usr/local/bin/` for root) with `-g`.
+
+### bpkg
+
+[bpkg](https://github.com/bpkg/bpkg) installs `mo` into `deps/bin/` for a project, or with `-g` into `~/.local/bin/` (`/usr/local/bin/` for root).
 
     bpkg install tests-always-included/mo
     bpkg install -g tests-always-included/mo
 
 
-How to Use
-----------
+### Docker
 
-If you only plan using strings and numbers, nothing could be simpler.  In your shell script you can choose to export the variables.  The below script is [`demo/using-strings`](demo/using-strings).
+Images are published to the GitHub Container Registry for each release. Templates come from stdin or from files you mount; variables come from `-e`.
+
+    echo 'Hi {{NAME}}' | docker run --rm -i -e NAME=you ghcr.io/tests-always-included/mo:4.0.0
+    docker run --rm -v "$PWD:/data" -e NAME=you ghcr.io/tests-always-included/mo:4.0.0 /data/template
+
+
+Command line
+------------
+
+    mo [OPTIONS] [FILE ...]
+
+Each FILE is rendered in turn and written to stdout. Without files, the template is read from stdin.
+
+| Option | Description |
+|--------|-------------|
+| `--allow-function-arguments` | Pass the arguments in a tag to the function as `$1`, `$2` and so on. Same as `MO_ALLOW_FUNCTION_ARGUMENTS`. |
+| `-d`, `--debug` | Write debug information to stderr. Same as `MO_DEBUG`. |
+| `-u`, `--fail-not-set` | Fail when a variable is not set, instead of using an empty string. Same as `MO_FAIL_ON_UNSET`. |
+| `-x`, `--fail-on-function` | Fail when a function returns a non-zero status. Same as `MO_FAIL_ON_FUNCTION`. |
+| `-f`, `-p`, `--fail-on-file` | Fail when a file or partial does not exist. Same as `MO_FAIL_ON_FILE`. |
+| `-e`, `--false` | Treat the string "false" as empty in sections. Same as `MO_FALSE_IS_EMPTY`. |
+| `-s=FILE`, `--source=FILE` | Source FILE (a Bash script with variable assignments) before rendering. Can be used more than once. Fails when FILE does not exist. |
+| `-o=DELIM`, `--open=DELIM` | Set the opening delimiter. Default `{{`. |
+| `-c=DELIM`, `--close=DELIM` | Set the closing delimiter. Default `}}`. |
+| `-h`, `--help` | Show the help and `MO_VERSION`. |
+| `--` | The arguments after this are files, even if they start with `-`. |
+
+`mo` exits with 1 on errors, such as an unknown option, an unbalanced tag, or one of the failures turned on above. With `--fail-on-function`, it exits with the function's status.
+
+A command can only receive exported strings in its environment. To use arrays and functions, load `mo` into your script instead.
+
+
+Using mo in a script
+--------------------
+
+Sourcing the `mo` file defines the `mo` function and its helpers and runs nothing. Then set up your data and call `mo` like the command. The `mo` function runs in a subshell, so it does not change your variables or shell options.
 
     #!/usr/bin/env bash
-    cd "$(dirname "$0")" # Go to the script's directory
-    export TEST="This is a test"
-    echo "Your message:  {{TEST}}" | ../mo
+    . ./mo   # or: . bpm; bpm::include mo
 
-The result?  "Your message:  This is a test".
+    ARRAY=(one two "three three three")
+    greet() { printf 'Hello'; }   # The output is used as is, newlines too
 
-Using arrays adds a slight level of complexity.  *You must source `mo`.*  Look at [`demo/using-arrays`](demo/using-arrays).
-
-    #!/usr/bin/env bash
-    cd "$(dirname "$0")" # Go to the script's directory
-    export ARRAY=( one two "three three three" four five )
-    . ../mo # This loads the "mo" function
-    cat << EOF | mo
-    Here are the items in the array:
+    mo <<'EOF'
+    {{greet}}! The items:
     {{#ARRAY}}
-        * {{.}}
+    * {{.}}
     {{/ARRAY}}
     EOF
 
-The result?  You get a list of the five elements in the array.  It is vital that you source `mo` and run the function when you want arrays to work because you can not execute a command and have arrays passed to that command's environment.  Instead, we first source the file to load the function and then run the function directly.
+`libmo` in this repository is the library alone; the `mo` file is `libmo` plus the few lines that run the command. Either one can be sourced. Functions and variables are namespaced: `mo` uses functions named `mo::*`, variables named `MO_*`, and local variables named `mo[A-Z]*`. `mo` and `mo::parse` are public; the other functions may change. See [API.md](API.md).
 
-There are more scripts available in the [demos directory](demo/) that could help illustrate how you would use this program.
+Inside a function called from a template, `mo::parse` renders a string with the current delimiters:
 
-There are additional features that the program supports. Try using `mo --help` to see what is available.
-
-Please note that this command is written in Bash and pulls data from either the environment or (when using `--source`) from a text file that will be sourced and loaded into the environment, which means you will need to have Bash-style variables defined. Please see the examples in `demo/` for different ways you can use `mo`.
-
-
-Enhancements
-------------
-
-In addition to many of the features built-in to Mustache, `mo` includes a number of unique features that make it a bit more powerful.
-
-### Loop @key
-
-`mo` implements Handlebar's `@key` references for outputting the key inside of a loop:
-
-Env:
-```bash
-myarr=( foo bar )
-
-# Bash v4+
-declare -A myassoc
-myassoc[hello]="mo"
-myassoc[world]="is great"
-```
-
-Template:
-```handlebars
-{{#myarr}}
- - {{@key}} {{.}}
-{{/myarr}}
-
-{{#myassoc}}
- * {{@key}} {{.}}
-{{/myassoc}}
-```
-
-Output:
-```markdown
- - 0 foo
- - 1 bar
-
- * hello mo
- * world is great
-```
+    mo::parse result "Hello, {{username}}"
+    echo -n "$result"
 
 
-### Helpers / Function Arguments
+Templates
+---------
 
-Function Arguments are not a part of the official Mustache implementation, and are more often associated with Handlebar's Helper functionality.
+`mo` supports these Mustache features, plus a few of its own.
 
-`mo` allows for passing strings to functions.
+| Syntax | Meaning |
+|--------|---------|
+| `{{name}}` | The value of the variable, or the output of the function `name`. Arrays are joined with commas. |
+| `{{#name}}...{{/name}}` | A section. Shown when the value is not empty; repeated for each element of an array (`{{.}}` is the element, `{{@key}}` its index or key). When `name` is a function, the function is called with the section's unrendered content on stdin and its output is used. |
+| `{{^name}}...{{/name}}` | An inverted section, shown when the value is empty, unset, or an empty array. |
+| `{{! comment }}` | A comment. |
+| `{{> file}}` | A partial; see [Partials](#partials). |
+| `{{=<% %>=}}` | Change the delimiters. |
+| `{{{name}}}`, `{{&name}}` | Same as `{{name}}`; see below for what braces do. `mo` never HTML-escapes. |
+| `{{name.key}}` | An element of an indexed or associative array, such as `{{list.0}}` or `{{config.host}}`. Keys may contain dots. A name with an empty key, such as `{{list.}}`, is unset. |
+| `{{@key}}` | The index or key of the current element in a loop. |
+| `{{func arg1 'arg2'}}` | Call a function with arguments; see [Functions](#functions). |
 
-```handlebars
-{{myfunc foo bar}}
-```
+Lines that only hold a section, inverted section, comment, partial or delimiter tag, plus whitespace, are removed from the output, as the Mustache spec says.
 
-For security reasons, these arguments are not immediately available to function calls without a flag.
 
-#### with `--allow-function-arguments`
+### Names, values, parentheses and braces
+
+Inside a tag, a bare word is a name to look up, `'single quoted'` text is a value, and `"double quoted"` text is a value with these escapes: `\"`, `\b`, `\e`, `\f`, `\n`, `\r`, `\t`, `\v` (any other `\x` gives `x`). Several parts are joined together.
+
+Parentheses compute a name: the parts are looked up, joined, and the result is used as a name. Braces compute a value: the parts are looked up and joined, and the result is used as is. This works in sections too.
 
 ```bash
-myfunc() {
-    # Outputs "foo, bar"
-    echo "$1, $2";
-}
-```
-
-#### Using `$MO_FUNCTION_ARGS`
-
-```bash
-myfunc() {
-    # Outputs "foo, bar"
-    echo "${MO_FUNCTION_ARGS[0]}, ${MO_FUNCTION_ARGS[1]}";
-}
-```
-
-### Triple Mustache, Parenthesis, and Quotes
-
-Normally, triple mustache syntax, such as `{{{var}}}` will avoid HTML escaping of the variable. Because HTML escaping is not supported in `mo`, this is now used differently. Anything within braces will be looked up and the values will be concatenated together and the result will be treated as a value. Anything in parenthesis will be looked up, concatenated, and treated as a name. Also, anything in single quotes is passed as a value; double quoted things first are unescaped and then passed as a value.
-
-```
-# Example input
 var=abc
 user=admin
 admin=Administrator
 u=user
 abc=([0]=zero [1]=one [2]=two)
+declare -A URL=([a]=A1 [b]=B1)
+KEYS=(a b)
 ```
 
-| Mustache syntax | Resulting output | Notes |
-|-----------------|------------------|-------|
-| `{{var}}` | `abc` | Normal behavior |
-| `{{var us}}` | `abcus` | Concatenation |
-| `{{'var'}}` | `var` | Passing as a value |
-| `{{"a\tb"}}` | `a       b` | There was an escaped tab in the value |
-| `{{u}}` | `user` | Normal behavior |
-| `{{{u}}}` | `user` | Look up "$u", treat as the value `{{'user'}}` |
-| `{{(u)}}` | `admin` | Look up "$u", treat as the name `{{user}}` |
-| `{{var user}}` | `abcuser` | Concatenation |
-| `{{(var '.1')}}` | `one` | Look up "$var", treat as "abc", then concatenate ".1" and look up `{{abc.1}}` |
+| Template | Output | Notes |
+|----------|--------|-------|
+| `{{var}}` | `abc` | |
+| `{{var u}}` | `abcuser` | Joined |
+| `{{'var'}}` | `var` | A value |
+| `{{"a\tb"}}` | `a	b` | A value with a tab |
+| `{{{u}}}` | `user` | The value of `u` |
+| `{{(u)}}` | `admin` | The value of `u` used as a name, `{{user}}` |
+| `{{(var '.1')}}` | `one` | `{{abc.1}}` |
+| `{{#KEYS}}{{("URL." .)}} {{/KEYS}}` | `A1 B1 ` | `{{URL.a}}`, then `{{URL.b}}` |
+| `{{#KEYS}}{{#("URL." .)}}[{{.}}]{{/("URL." .)}}{{/KEYS}}` | `[A1][B1]` | A section with a computed name; `{{.}}` is its value |
 
-In double-quoted strings, the following escape sequences are defined.
-
-* `\"` - Quote
-* `\b` - Bell
-* `\e` - Escape (note that Bash typically uses $'\E' for the same thing)
-* `\f` - Form feed
-* `\n` - Newline
-* `\r` - Carriage return
-* `\t` - Tab
-* `\v` - Vertical tab
-* Anything else will skip the `\` and place the next character. However, this implementation is allowed to change in the future if a different escape character mapping becomes commonplace.
+A section with a computed name uses the computed name: it loops when the name is an array, calls the function when it is a function, and otherwise is shown when the value is not empty. The closing tag repeats the opening tag's text.
 
 
-Environment Variables and Functions
------------------------------------
+### Functions
 
-There are several functions and variables used to process templates. `mo` reserves variables that start with `MO_` for variables exposing data or configuration, functions starting with `mo::`, and local variables starting with `mo[A-Z]`. You are welcome to use internal functions, though only ones that are marked as "Public" should not change their interface. Scripts may also read any of the variables.
+A function named in a tag is called in a subshell and its output is used, so it can not change variables for the rest of the template. Its output is not rendered again; call `mo::parse` in the function to do that.
 
-Functions are all executed in a subshell, with another subshell for lambdas. Thus, your lambda can't affect the parsing of a template. There's more information about lambdas when talking about tests that fail.
+Arguments in the tag are evaluated like the parts above, so `{{myfunc 'foo' name}}` passes the text `foo` and the value of `name`. They are in the `MO_FUNCTION_ARGS` array. With `--allow-function-arguments` (or `MO_ALLOW_FUNCTION_ARGUMENTS`), they are also passed as `$1`, `$2` and so on; this is off by default because the arguments come from the template. Functions run with `set -eEu -o pipefail`, as `mo` does, so use `${1-}` for arguments that may be missing.
 
-* `MO_ALLOW_FUNCTION_ARGUMENTS` - When set to a non-empty value, this allows functions referenced in templates to receive additional options and arguments.
-* `MO_CLOSE_DELIMITER` - The string used when closing a tag. Defaults to "}}". Used internally.
-* `MO_CLOSE_DELIMITER_DEFAULT` - The default value of `MO_CLOSE_DELIMITER`. Used when resetting the close delimiter, such as when parsing a partial.
-* `MO_CURRENT` - Variable name to use for ".".
-* `MO_DEBUG` - When set to a non-empty value, additional debug information is written to stderr.
-* `MO_FUNCTION_ARGS` - Arguments passed to the function.
-* `MO_FAIL_ON_FILE` - If a filename from the command-line is missing or a partial does not exist, abort with an error.
-* `MO_FAIL_ON_FUNCTION` - If a function returns a non-zero status code, abort with an error.
-* `MO_FAIL_ON_UNSET` - When set to a non-empty value, expansion of an unset env variable will be aborted with an error.
-* `MO_FALSE_IS_EMPTY` - When set to a non-empty value, the string "false" will be treated as an empty value for the purposes of conditionals.
-* `MO_OPEN_DELIMITER` - The string used when opening a tag. Defaults to "{{". Used internally.
-* `MO_OPEN_DELIMITER_DEFAULT` - The default value of MO_OPEN_DELIMITER. Used when resetting the open delimiter, such as when parsing a partial.
-* `MO_ORIGINAL_COMMAND` - Used to find the `mo` program in order to generate a help message.
-* `MO_PARSED` - Content that has made it through the template engine.
-* `MO_STANDALONE_CONTENT` - The unparsed content that preceeded the current tag. When a standalone tag is encountered, this is checked to see if it only contains whitespace. If this and the whitespace condition after a tag is met, then this will be reset to $'\n'.
-* `MO_UNPARSED` - Template content yet to make it through the parser.
+```bash
+myfunc() {
+    echo "${MO_FUNCTION_ARGS[0]}, ${MO_FUNCTION_ARGS[1]}"   # always works
+    echo "${1-}, ${2-}"                                     # needs --allow-function-arguments
+}
+```
 
 
-Concessions
------------
+### Partials
 
-I admit that implementing everything in bash just doesn't make a lot of sense.  For example, the following things just don't work because they don't really mesh with the "bash way".
+`{{> file}}` renders another template file in place, indented like the tag when the tag is alone on its line. The file name is relative to the directory of the file that has the tag. For a template read from stdin, that is the current directory. Files named on the command line are loaded the same way, so their partials are found next to them.
 
-Pull requests to solve the following issues would be helpful.
+    templates/page       contains {{> parts/header}}
+    templates/parts/header  contains {{> logo}}, which loads templates/parts/logo
 
-
-### Mustache Syntax
-
-* Dotted names are supported but only for associative arrays (Bash 4).  See [`demo/associative-arrays`](demo/associative-arrays) for an example.
-* There's no "top level" object, so `echo '{{.}}' | ./mo` does not do anything useful.  In other languages you can say the data for the template is a string and in `mo` the data is always the environment.  Luckily this type of usage is rare and `{{.}}` works great when iterating over an array.
-* [Parents](https://mustache.github.io/mustache.5.html#Parents), where a template can override chunks of a partial, are not supported.
-* HTML encoding is not built into `mo`.  `{{{var}}}`, `{{&var}}` and `{{var}}` all do the same thing.  `echo '{{TEST}}' | TEST='<b>' mo` will give you "`<b>`" instead of "`&gt;b&lt;`".
+A missing partial is an empty string, or an error with `--fail-on-file`.
 
 
-### General Scripting Issues
+Environment variables
+---------------------
 
-* Using binary files as templates is simply not allowed.
-* Bash does not support anything more complex than strings/numbers inside of associative arrays.  I'm not able to add objects nor nested arrays to bash - it's just a shell after all!
-* You must make sure the data is in the environment when `mo` runs.  The easiest way to do that is to source `mo` in your shell script after setting up lots of other environment variables / functions.
+| Variable | Description |
+|----------|-------------|
+| `MO_ALLOW_FUNCTION_ARGUMENTS` | When not empty, functions also get their arguments as `$1`, `$2` and so on. |
+| `MO_DEBUG` | When not empty, write debug information to stderr. |
+| `MO_FAIL_ON_FILE` | When not empty, fail when a file or partial does not exist. |
+| `MO_FAIL_ON_FUNCTION` | When not empty, fail when a function returns a non-zero status. |
+| `MO_FAIL_ON_UNSET` | When not empty, fail when a variable is not set. |
+| `MO_FALSE_IS_EMPTY` | When not empty, the string "false" is empty in sections. |
+| `MO_FUNCTION_ARGS` | Set for functions: the arguments from the tag. |
+| `MO_VERSION` | The version of `mo` that is loaded. |
+
+These are used by `mo` while rendering; functions may read them: `MO_CURRENT` (the name `{{.}}` refers to), `MO_OPEN_DELIMITER`, `MO_CLOSE_DELIMITER` and their `_DEFAULT` values, `MO_PARSED`, `MO_UNPARSED`, `MO_STANDALONE_CONTENT` and `MO_ORIGINAL_COMMAND` (the file that `--help` is read from).
+
+
+Bash 3.2 and other limits
+-------------------------
+
+* Bash 3.2, the version that macOS ships, has no associative arrays, so `{{name.key}}` only works with indexed arrays there. Everything else works on Bash 3.2.
+* Bash has no nested data: values are strings, and arrays hold strings.
+* There is no top-level object, so `{{.}}` only means something inside a section.
+* No HTML escaping; [Parents](https://mustache.github.io/mustache.5.html#Parents) and dynamic names from the newer Mustache spec are not supported.
+* Functions run in a subshell, so a function can not keep state between calls.
+* `mo` needs `cat` and `dirname`, besides Bash.
+
+`run-spec` runs the official [Mustache spec](https://github.com/mustache/spec); `run-spec.js` lists the spec tests that are skipped or changed for these reasons.
+
+
+Upgrading from 3.x
+------------------
+
+* A section with a computed name, such as `{{#("URL." key)}}`, now uses the computed name. Before, it used the first part of the name literally, so `{{.}}` inside it gave the whole array.
+* A name with an empty key, such as `{{list.}}`, is unset (an error with `--fail-not-set`). Before, it was the whole array joined with commas.
+* Keys of associative arrays may contain dots: `{{hosts.foo.com}}` and `{{.}}` in a loop give the value of the key `foo.com`. Before, the key was cut at the first dot.
+* An array used as a value keeps elements with spaces whole (`one two,three`, not `one,two,three`), and an empty array is empty instead of an error.
+* `-f` works as the short form of `--fail-on-file`, as `--help` always said; `-p` still works.
+* The Docker image passes its arguments to `mo`, so `docker run IMAGE file` and `docker run IMAGE --help` work.
+* bpm installs `sourced` with `mo`; it is only used by the `mo` command.
+
+Running `mo`, sourcing the `mo` file, `bpm::include mo` and the options work as before.
 
 
 Developing
 ----------
 
-Check out the code and hack away.  Please add tests to show off bugs before fixing them.  New functionality should also be covered by a test.
+The library is `libmo`; the `mo` command is built from `src/mo` with [bpm](https://github.com/bpm-rocks/bpm) and is committed, so users do not need bpm.
 
-First, make sure you install Node.js. After that, run `npm run install-tests` to get the dependencies and the repository of YAML tests. Run `npm run test` to run the JavaScript tests. There's over 100 of them, which is great. Not all of them will pass, but that's discussed later.
+    bpm install       # Gets sourced, which is built into mo
+    bpm run build     # Builds mo from src/mo and libmo
+    ./run-tests       # Runs the tests in tests/
+    ./run-spec        # Runs the Mustache spec; needs Node.js and git
+    ./make-api-doc > API.md   # Needs tomdoc.sh
 
-When submitting patches, make sure to run them past [ShellCheck] and ensure no problems are found.  Also please use Bash 3 syntax if you are manipulating arrays.
-
-
-### Porting and Backporting
-
-In case of problems, setting MO_DEBUG to a non-empty value will give you LOTS of output.
-
-    MO_DEBUG=1 ./mo my-template
-
-
-### Failed Specs
-
-It is acceptable for some of the official spec tests to fail. The spec runner has specific exclusions and overrides to test similar functionality that avoid the following issues.
-
- * Using `{{.}}` outside of a loop - In order to access any variable, you must use its name. In a loop, `{{.}}` will refer to the current value, but outside the loop you are unable to use this dot notation because there is no current value.
- * Deeply nested data - Bash doesn't support complex data structure. Basically, just strings and arrays of strings.
- * Interpolation; Multiple Calls:  This fails because lambdas execute in a subshell so their output can be captured. If you want state to be preserved, you will need to write it outside of the current environment and load it again later.
- * HTML Escaping - Since bash is not often executed in a web server context, it makes no sense to have the output escaped as HTML.  Performing shell escaping of variables may be an option in the future if there's a demand.
- * Lambdas - Function results are *not* automatically interpreted again. If you want to parse the results as Mustache content, use `mo::parse`. When they use `mo::parse`, it will use the current delimiters.
-
- For lambdas, these examples may help.
-
- ```bash
- # Retrieve content into a variable.
- content=$(cat)
-
- # Retrieve all content and do not trim newlines at the end.
- content=$(cat; echo -n '.')
- content=${content%.}
-
- # Parse content using the current delimiters
- mo::parse results "This is my content. Hello, {{username}}"
- echo -n "$results"
-
- # Parse content using the default delimiters
- MO_OPEN_DELIMITER=$MO_OPEN_DELIMITER_DEFAULT
- MO_CLOSE_DELIMITER=$MO_CLOSE_DELIMITER_DEFAULT
- mo::parse results "This is my content. Hello, {{username}}"
- echo -n "$results"
- ```
-
-
-### Future Enhancements
-
-There's a few places in the code marked with `TODO` to signify areas that could use improvement.  Care to help?  Keep in mind that this uses bash exclusively, so it might not look the prettiest.
+Please add a test that shows a bug before fixing it, keep the code working on Bash 3.2, and check it with [ShellCheck]. Set `MO_DEBUG=1` to see what the parser does. CI runs the tests on Bash 5 and on Bash 3.2 in Docker.
 
 
 License
 -------
 
-This program is licensed under an MIT license with an additional non-advertising clause.  See [LICENSE.md](LICENSE.md) for the full text.
+`mo` is licensed under the MIT license with additional non-advertising and acknowledgment clauses: the copyright holders' names may not be used to promote products without permission, and documentation for redistributions must include the acknowledgment given in the license. See [LICENSE.md](LICENSE.md) for the full text.
 
 
 [Mustache]: https://mustache.github.io/

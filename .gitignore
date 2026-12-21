@@ -7,3 +7,4 @@ spec-runner/
 node_modules/
 package.json
 package-lock.json
+bpm-modules/

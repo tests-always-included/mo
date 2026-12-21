@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+# Sections and inverted sections with computed names.
+export NAME_full="Full"
+export NAME_empty=""
+export which=full
+template() {
+    cat <<'EOF2'
+full: {{#("NAME_" which)}}[{{.}}]{{/("NAME_" which)}}{{^("NAME_" which)}}wrong{{/("NAME_" which)}}
+empty: {{#("NAME_" "empty")}}wrong{{/("NAME_" "empty")}}{{^("NAME_" "empty")}}falsy{{/("NAME_" "empty")}}
+unset: {{#("NAME_" "unset")}}wrong{{/("NAME_" "unset")}}{{^("NAME_" "unset")}}falsy{{/("NAME_" "unset")}}
+EOF2
+}
+expected() {
+    cat <<'EOF2'
+full: [Full]
+empty: falsy
+unset: falsy
+EOF2
+}
+
+runTest

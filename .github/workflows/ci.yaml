@@ -11,23 +11,39 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Run tests
-        run: ./run-tests
-      - name: Run against spec
-        run: ./run-spec
-      - name: Check bpkg.json is valid JSON
-        run: python3 -m json.tool bpkg.json > /dev/null
-      - name: Check bpm install and bpm::include
+      - name: Install bpm
         run: |
           # bpm is pinned to a release tag and checked against its SHA-256.
           # To update, change both BPM_TAG and BPM_SHA256; get the new hash with
           #   curl -fsSL https://raw.githubusercontent.com/bpm-rocks/bpm/TAG/bpm | sha256sum
           BPM_TAG=2.1.0
           BPM_SHA256=31cdfc526ae1f9d158111cc9498e1aaf72ce86177498b0874f85cd5998b16d81
-          curl -fsSL "https://raw.githubusercontent.com/bpm-rocks/bpm/$BPM_TAG/bpm" -o "$RUNNER_TEMP/bpm"
-          echo "$BPM_SHA256  $RUNNER_TEMP/bpm" | sha256sum -c -
-          chmod 755 "$RUNNER_TEMP/bpm"
-          export PATH="$RUNNER_TEMP:$PATH"
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL "https://raw.githubusercontent.com/bpm-rocks/bpm/$BPM_TAG/bpm" -o "$RUNNER_TEMP/bin/bpm"
+          echo "$BPM_SHA256  $RUNNER_TEMP/bin/bpm" | sha256sum -c -
+          chmod 755 "$RUNNER_TEMP/bin/bpm"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install dependencies
+        run: |
+          bpm version
+          bpm install
+      # The mo command is built from src/mo with `bpm run build`, which builds
+      # in sourced and this package's own library, libmo. It must match the
+      # committed file.
+      - name: Check the bundled command
+        run: bpm bundle --check -o mo src/mo
+      - name: Run tests on Bash 5
+        run: |
+          bash --version | head -n 1
+          ./run-tests
+      - name: Run tests on Bash 3.2
+        run: docker run --rm -v "$PWD:$PWD" -w "$PWD" bash:3.2 ./run-tests
+      - name: Run against spec
+        run: ./run-spec
+      - name: Check bpkg.json is valid JSON
+        run: python3 -m json.tool bpkg.json > /dev/null
+      - name: Check bpm install and bpm::include
+        run: |
           project=$(mktemp -d)
           printf '[package]\nname=mo-check\n' > "$project/bpm.ini"
           cd "$project"
@@ -36,3 +52,9 @@ jobs:
           test "$result" = "Hi x"
           result=$(echo 'Hi {{NAME}}' | NAME=y bpm-modules/.bin/mo)
           test "$result" = "Hi y"
+      - name: Check the Docker image
+        run: |
+          docker build -t mo-check .
+          result=$(echo 'Hi {{NAME}}' | docker run --rm -i -e NAME=z mo-check)
+          test "$result" = "Hi z"
+          docker run --rm mo-check --help | grep -q '^MO_VERSION='

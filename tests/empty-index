@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+# A name with an empty index ("list.") is unset, not the whole array.
+list=(a b)
+template() {
+    cat <<'EOF2'
+[{{list.}}]
+{{#list.}}wrong{{/list.}}{{^list.}}unset{{/list.}}
+EOF2
+}
+expected() {
+    cat <<'EOF2'
+[]
+unset
+EOF2
+}
+
+runTest

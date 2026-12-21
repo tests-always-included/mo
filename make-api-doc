@@ -9,12 +9,12 @@ cat <<'EOF'
 API / Function Documentation
 ============================
 
-This documentation is generated automatically from the source of [mo] thanks to [tomdoc.sh].
+This documentation is generated automatically from the source of [libmo] thanks to [tomdoc.sh].
 
 
 EOF
-sed 's/# shellcheck.*//' mo | tomdoc.sh -m
+sed 's/# shellcheck.*//' libmo | tomdoc.sh -m
 cat <<'EOF'
-[mo]: ./mo
+[libmo]: ./libmo
 [tomdoc.sh]: https://github.com/tests-always-included/tomdoc.sh
 EOF

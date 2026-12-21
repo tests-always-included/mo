@@ -1,9 +1,14 @@
 {
   "name": "mo",
-  "version": "3.2.0",
+  "version": "4.0.0",
   "description": "Mustache templates in pure Bash",
   "repo": "tests-always-included/mo",
-  "scripts": ["mo"],
-  "files": ["LICENSE.md"],
+  "scripts": [
+    "mo"
+  ],
+  "files": [
+    "libmo",
+    "LICENSE.md"
+  ],
   "install": "mkdir -p $PREFIX/bin && cp mo $PREFIX/bin/mo && chmod 755 $PREFIX/bin/mo"
 }

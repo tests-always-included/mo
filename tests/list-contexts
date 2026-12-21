@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 cd "${0%/*}" || exit 1
 . ../run-tests
+requireAssociativeArrays
 
 export a=foo
 export b=wrong

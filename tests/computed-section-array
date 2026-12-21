@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+# A computed name that is an array is iterated.
+ITEMS=(one two)
+EMPTY_LIST=()
+prefix=ITE
+template() {
+    cat <<'EOF2'
+{{#(prefix "MS")}}<{{.}}>{{/(prefix "MS")}}
+{{#ITEMS}}{{#("ITEMS." @key)}}{{@key}}={{.}};{{/("ITEMS." @key)}}{{/ITEMS}}
+{{^("EMPTY" "_LIST")}}no items{{/("EMPTY" "_LIST")}}
+EOF2
+}
+expected() {
+    cat <<'EOF2'
+<one><two>
+0=one;1=two;
+no items
+EOF2
+}
+
+runTest

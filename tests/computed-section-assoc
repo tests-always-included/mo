@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+requireAssociativeArrays
+
+# A section with a computed name uses the value of the computed name, and "."
+# in it is that value, not the array.
+declare -A URL=([a]=A1 [b]=B1)
+KEYS=(a b c)
+template() {
+    cat <<'EOF2'
+{{#KEYS}}
+{{.}}: {{#("URL." .)}}{{.}}{{/("URL." .)}}{{^("URL." .)}}missing{{/("URL." .)}}
+{{/KEYS}}
+EOF2
+}
+expected() {
+    cat <<'EOF2'
+a: A1
+b: B1
+c: missing
+EOF2
+}
+
+runTest

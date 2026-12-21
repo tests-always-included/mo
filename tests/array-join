@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+# An array used as a value is its elements joined with commas. Elements with
+# spaces are kept whole, and empty arrays are empty.
+list=("one two" three)
+empty=()
+declare -a declared
+export template="[{{list}}] [{{empty}}] [{{declared}}] {{^empty}}none{{/empty}}"
+export expected="[one two,three] [] [] none"
+
+runTest

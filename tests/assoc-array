@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 cd "${0%/*}" || exit 1
 . ../run-tests
+requireAssociativeArrays
 
 declare -A repo
 # The order of the array elements can be shuffled depending on the version of

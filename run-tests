@@ -28,6 +28,10 @@
 # - The expected return code is "$returnCode" and defaults to 0.
 # - The arguments to pass to mo is the array "${arguments[@]}" and defaults to ().
 #
+# A test that needs associative arrays (Bash 4 and newer) calls
+# requireAssociativeArrays first. On older Bash, such as the Bash 3.2 that macOS
+# ships, the test is skipped instead of failing.
+#
 # When $MO_DEBUG is set to a non-empty value, the test does not run, but mo is
 # simply executed directly. This allows for calling mo in the same manner as
 # the test but does not buffer output nor expect the output to match the
@@ -36,6 +40,17 @@
 # When $MO_DEBUG_TEST is set to a non-empty value, the expected and actual
 # results are shown using "declare -p" to provide an easier time seeing the
 # differences, especially with whitespace.
+
+# Exit code of a test that was skipped.
+TEST_SKIPPED=77
+
+# Skip the test when this Bash does not have associative arrays.
+requireAssociativeArrays() {
+    if ! ( declare -A moTestAssociative ) 2> /dev/null; then
+        echo "Skipped: needs associative arrays (Bash 4+), this is Bash $BASH_VERSION"
+        exit "$TEST_SKIPPED"
+    fi
+}
 
 testCase() {
     echo "Input: $1"
@@ -126,16 +141,29 @@ runTestFile() (
 runTests() (
     PASS=0
     FAIL=0
+    SKIP=0
+
+    countTest() {
+        local result=0
+
+        runTestFile "$1" || result=$?
+
+        case "$result" in
+            0) PASS=$((PASS + 1)) ;;
+            "$TEST_SKIPPED") SKIP=$((SKIP + 1)) ;;
+            *) FAIL=$((FAIL + 1)) ;;
+        esac
+    }
 
     if [[ $# -gt 0 ]]; then
         for TEST in "$@"; do
-            runTestFile "$TEST" && PASS=$((PASS + 1)) || FAIL=$((FAIL + 1))
+            countTest "$TEST"
         done
     else
         cd "${0%/*}"
         for TEST in tests/*; do
             if [[ -f "$TEST" ]]; then
-                runTestFile "$TEST" && PASS=$((PASS + 1)) || FAIL=$((FAIL + 1))
+                countTest "$TEST"
             fi
         done
     fi
@@ -143,6 +171,7 @@ runTests() (
     echo ""
     echo "Pass: $PASS"
     echo "Fail: $FAIL"
+    echo "Skip: $SKIP"
 
     if [[ $FAIL -gt 0 ]]; then
         exit 1

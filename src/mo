@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#
+# Mo: Mustache templates in pure Bash. This is the `mo` command.
+#
+# Licensed under an MIT style license with additional non-advertising and
+# acknowledgment clauses. See LICENSE.md.
+# See https://github.com/tests-always-included/mo
+#
+# This is the entry file of the command. The `mo` file at the top of the
+# repository is built from it with `bpm run build` (`bpm bundle`), which
+# replaces the two `bpm::include` lines with the sourced library and libmo,
+# so the built file works on its own, without bpm.
+#
+# Running the built file runs mo. Sourcing it only defines the functions and
+# variables, as sourcing libmo does.
+
+bpm::include sourced
+bpm::include mo
+
+sourced::isSourced || mo "$@"

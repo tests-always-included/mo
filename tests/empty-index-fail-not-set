@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+list=(a b)
+export arguments=(-u)
+export returnCode=1
+export template="{{list.}}"
+export expected=$'ERROR: Environment variable not set: list.\n'
+
+runTest

@@ -1,4 +1,94 @@
 #!/usr/bin/env bash
+# Bundled with "bpm bundle". Change the original script and bundle it
+# again instead of editing this file.
+#
+# Bundled packages, in load order:
+#
+#   sourced 1.0.0
+#     source: https://github.com/bpm-rocks/sourced/archive/refs/tags/1.0.0.tar.gz
+#     sha256: 54b932247db8f27204c4c7ebe2e15cdd8da0c7565576d73a27b39eb2c33b684d
+#
+#   mo 4.0.0
+#     source: this project
+
+#
+# Mo: Mustache templates in pure Bash. This is the `mo` command.
+#
+# Licensed under an MIT style license with additional non-advertising and
+# acknowledgment clauses. See LICENSE.md.
+# See https://github.com/tests-always-included/mo
+#
+# This is the entry file of the command. The `mo` file at the top of the
+# repository is built from it with `bpm run build` (`bpm bundle`), which
+# replaces the two `bpm::include` lines with the sourced library and libmo,
+# so the built file works on its own, without bpm.
+#
+# Running the built file runs mo. Sourcing it only defines the functions and
+# variables, as sourcing libmo does.
+
+
+# --- bpm bundle: sourced 1.0.0, libsourced ---
+#!/usr/bin/env bash
+# Tells whether a Bash file was sourced or run as a program. This file only
+# defines a function, so it can be sourced directly, included with bpm, or
+# copied into a script made with "bpm bundle".
+
+
+# Succeeds (returns 0) when the code calling it belongs to a file that was
+# sourced, and fails (returns 1) when that file is the program being run.
+#
+# It walks the FUNCNAME stack. Sourcing a file adds a "source" frame; the
+# program that Bash runs sits on Bash's own bottom "main" frame. The nearest
+# of the two wins, so the answer is about the file that holds the calling
+# code, even from inside functions.
+#
+# Examples
+#
+#   main() {
+#       echo "Hello"
+#   }
+#
+#   sourced::isSourced || main "$@"
+#
+# Returns 0 when sourced, 1 when run.
+sourced::isSourced() {
+    local i=1 last=$((${#FUNCNAME[@]} - 1))
+
+    while [[ "$i" -le "$last" ]]; do
+        case "${FUNCNAME[$i]}" in
+            source)
+                return 0
+                ;;
+
+            main)
+                # Only Bash's own bottom frame counts, not a user function
+                # named "main".
+                [[ "$i" -eq "$last" ]] && return 1
+                ;;
+        esac
+
+        i=$((i + 1))
+    done
+
+    # No file frame, such as "bash < script": being run.
+    return 1
+}
+
+# --- bpm bundle: end of bundled libraries ---
+
+# --- bpm bundle: mo 4.0.0, libmo ---
+#!/usr/bin/env bash
+#
+# Mo: Mustache templates in pure Bash. This is the library.
+#
+# This file only defines the mo function, its helpers and the MO_VERSION and
+# MO_ORIGINAL_COMMAND variables; loading it runs nothing. Load it with
+# `bpm::include mo` or source it directly, then call `mo`. The `mo` command at
+# the top of the repository is built from src/mo with `bpm run build`, which
+# puts this file inside it.
+#
+# The lines starting with "#/" are the --help message. mo::usage reads them
+# from the file that defined these functions (MO_ORIGINAL_COMMAND).
 #
 #/ Mo is a mustache template rendering software written in bash.  It inserts
 #/ environment variables into templates.
@@ -28,7 +118,7 @@
 #/          Fail when a function returns a non-zero status code instead of
 #/          silently ignoring it. Alternately, set MO_FAIL_ON_FUNCTION to a
 #/          non-empty value.
-#/    -f, --fail-on-file
+#/    -f, -p, --fail-on-file
 #/          Fail when a file (from command-line or partial) does not exist.
 #/          Alternately, set MO_FAIL_ON_FILE to a non-empty value.
 #/    -e, --false
@@ -82,8 +172,8 @@
 #/     met, then this will be reset to $'\n'.
 #/ MO_UNPARSED - Template content yet to make it through the parser.
 #/
-#/ Mo is under a MIT style licence with an additional non-advertising clause.
-#/ See LICENSE.md for the full text.
+#/ Mo is under an MIT style license with additional non-advertising and
+#/ acknowledgment clauses. See LICENSE.md for the full text.
 #/
 #/ This is open source!  Please feel free to contribute.
 #/
@@ -143,7 +233,7 @@ mo() (
                         MO_FAIL_ON_FUNCTION=true
                         ;;
 
-                    -p | --fail-on-file)
+                    -f | -p | --fail-on-file)
                         MO_FAIL_ON_FILE=true
                         ;;
 
@@ -293,7 +383,7 @@ mo::errorNear() {
 
     mo::escape moEscaped "${2:0:40}"
     echo "ERROR: $1" >&2
-    echo "ERROR STARTS NEAR: $moEscaped"
+    echo "ERROR STARTS NEAR: $moEscaped" >&2
     exit "${3:-1}"
 }
 
@@ -550,7 +640,9 @@ mo::parseInternal() {
                     ;;
 
                 '>'*)
-                    #: Load partial - get name of file relative to cwd
+                    #: Load partial - the name is relative to the directory
+                    #: of the file that includes it (the current directory
+                    #: for stdin); see mo::parsePartial
                     mo::parsePartial
                     ;;
 
@@ -607,12 +699,17 @@ mo::parseBlock() {
         mo::standaloneProcess
     fi
 
-    if [[ "${moTokens[1]}" == "NAME" ]] && mo::isFunction "${moTokens[2]}"; then
-        mo::parseBlockFunction "$moInvertBlock" "$moTokensString" "${moTokens[@]:1}"
-    elif [[ "${moTokens[1]}" == "NAME" ]] && mo::isArray "${moTokens[2]}"; then
-        mo::parseBlockArray "$moInvertBlock" "$moTokensString" "${moTokens[@]:1}"
+    #: Evaluate parenthesis and braces first, so a computed name, such as
+    #: ("URL." .), is a NAME token with the resulting name. The closing tag
+    #: still has to match the original tokens (moTokensString).
+    mo::evaluateCommandTokens moTokens "${moTokens[@]:1}"
+
+    if [[ "${moTokens[0]:-}" == "NAME" ]] && mo::isFunction "${moTokens[1]}"; then
+        mo::parseBlockFunction "$moInvertBlock" "$moTokensString" "${moTokens[@]}"
+    elif [[ "${moTokens[0]:-}" == "NAME" ]] && mo::isArray "${moTokens[1]}"; then
+        mo::parseBlockArray "$moInvertBlock" "$moTokensString" "${moTokens[@]}"
     else
-        mo::parseBlockValue "$moInvertBlock" "$moTokensString" "${moTokens[@]:1}"
+        mo::parseBlockValue "$moInvertBlock" "$moTokensString" ${moTokens[@]+"${moTokens[@]}"}
     fi
 }
 
@@ -783,7 +880,10 @@ mo::parsePartial() {
 
     mo::debug "Parsing partial: $moFilename"
 
-    #: Execute in subshell to preserve current cwd and environment
+    #: Execute in subshell to preserve current cwd and environment. The
+    #: subshell changes to the partial's directory, so partials that it
+    #: includes are found relative to it. Files named on the command line are
+    #: loaded as partials (see mo::content), so the same applies to them.
     moResult=$(
         #: It would be nice to remove `dirname` and use a function instead,
         #: but that is difficult when only given filenames.
@@ -1008,36 +1108,35 @@ mo::isArrayIndexValid() {
 }
 
 
-# Internal: Determine if a variable is assigned, even if it is assigned an empty
-# value.
-#
-# $1 - Variable name to check.
-#
-# Can not use logic like this in case invalid variable names are passed.
-#     [[ "${!1-a}" == "${!1-b}" ]]
-#
-# Using logic like this gives false positives. Also, this is not supported on
-# Bash 3.2 and the script parsing will error before any commands are executed.
-#     [[ -v "$a" ]]
-#
-# Declaring a variable is not the same as assigning the variable.
-#     export x
-#     declare -p x   # Output: declare -x x
-#                    # Bash 3.2 returns error code 1 and outputs:
-#                    # bash: declare: x: not found
-#     export y=""
-#     declare -p y   # Output: declare -x y=""
-#     unset z
-#     declare -p z   # Error code 1 and output: bash: declare: z: not found
-#
-# Returns true (0) if the variable is set, 1 if the variable is unset.
-MO_VAR_TEST="ok"
-
-# This must not use `[[` because otherwise Bash 3.2 will stop execution and
-# always write to stderr without the ability to capture it.
-if test -v "MO_VAR_TEST" &> /dev/null; then
-    mo::debug "Using declare -p and [[ -v ]] for variable checks"
-    # More recent Bash
+# Bash 4.2 and newer support `test -v`. BASH_VERSION is always set, so the
+# test only fails where `-v` is not supported. This must not use `[[`;
+# otherwise Bash 3.2 fails to parse the file.
+if test -v BASH_VERSION &> /dev/null; then
+    # Internal: Determine if a variable is assigned, even if it is assigned an empty
+    # value.
+    #
+    # $1 - Variable name to check.
+    #
+    # Can not use logic like this in case invalid variable names are passed.
+    #     [[ "${!1-a}" == "${!1-b}" ]]
+    #
+    # Using logic like this gives false positives. Also, this is not supported on
+    # Bash 3.2 and the script parsing will error before any commands are executed.
+    #     [[ -v "$a" ]]
+    #
+    # Declaring a variable is not the same as assigning the variable.
+    #     export x
+    #     declare -p x   # Output: declare -x x
+    #                    # Bash 3.2 returns error code 1 and outputs:
+    #                    # bash: declare: x: not found
+    #     export y=""
+    #     declare -p y   # Output: declare -x y=""
+    #     unset z
+    #     declare -p z   # Error code 1 and output: bash: declare: z: not found
+    #
+    # Returns true (0) if the variable is set, 1 if the variable is unset.
+    #
+    # Bash 4.2 and newer.
     mo::isVarSet() {
         # Do not convert this to [[, otherwise Bash 3.2 will fail to parse the
         # script.
@@ -1048,8 +1147,14 @@ if test -v "MO_VAR_TEST" &> /dev/null; then
         return 1
     }
 else
-    mo::debug "Using declare -p for variable checks"
-    # Bash 3.2
+    # Internal: Determine if a variable is assigned, even if it is assigned an
+    # empty value. See the version above.
+    #
+    # $1 - Variable name to check.
+    #
+    # Returns true (0) if the variable is set, 1 if the variable is unset.
+    #
+    # Bash 3.2 to 4.1, which do not support `test -v`.
     mo::isVarSet() {
         # If the variable is exported and not assigned, declare -p will error.
         if declare -p "$1" &> /dev/null; then
@@ -1059,7 +1164,6 @@ else
         return 1
     }
 fi
-unset MO_VAR_TEST
 
 
 # Internal: Determine if a value is considered truthy.
@@ -1095,23 +1199,26 @@ mo::isTruthy() {
 }
 
 
-# Internal: Convert token list to values
+# Internal: Combine the command tokens (PAREN, BRACE) in a token list
 #
-# $1 - Destination variable name
-# $2-@ - Tokens to convert
+# $1 - Destination variable name, receives an array
+# $2-@ - Tokens to combine, as type and name/value pairs
+#
+# Parenthesis are evaluated, concatenated, and become a NAME. Braces are
+# evaluated, concatenated, and become a VALUE. The result only has NAME and
+# VALUE tokens.
 #
 # Sample call:
 #
-#     mo::evaluate dest NAME username VALUE abc123 PAREN 2
+#     mo::evaluateCommandTokens dest VALUE "URL." NAME . PAREN 2
+#     # dest is now (NAME "URL.a") when the current value is "a"
 #
 # Returns nothing.
-mo::evaluate() {
-    local moTarget moStack moValue moType moIndex moCombined moResult
+mo::evaluateCommandTokens() {
+    local moTarget moStack moValue moType moIndex moCombined
 
     moTarget=$1
     shift
-
-    #: Phase 1 - remove all command tokens (PAREN, BRACE)
     moStack=()
 
     while [[ $# -gt 0 ]]; do
@@ -1137,6 +1244,29 @@ mo::evaluate() {
 
         shift 2
     done
+
+    local "$moTarget" && mo::indirectArray "$moTarget" ${moStack[@]+"${moStack[@]}"}
+}
+
+
+# Internal: Convert token list to values
+#
+# $1 - Destination variable name
+# $2-@ - Tokens to convert
+#
+# Sample call:
+#
+#     mo::evaluate dest NAME username VALUE abc123 PAREN 2
+#
+# Returns nothing.
+mo::evaluate() {
+    local moTarget moStack moResult
+
+    moTarget=$1
+    shift
+
+    #: Phase 1 - remove all command tokens (PAREN, BRACE)
+    mo::evaluateCommandTokens moStack ${@+"$@"}
 
     #: Phase 2 - check if this is a function or if we should just concatenate values
     if [[ "${moStack[0]:-}" == "NAME" ]] && mo::isFunction "${moStack[1]}"; then
@@ -1241,16 +1371,26 @@ mo::evaluateKey() {
 #
 # Returns nothing.
 mo::evaluateVariable() {
-    local moResult moArg moNameParts
+    local moResult moArg moNameParts moName
 
     moArg=$2
     moResult=""
     mo::findVariableName moNameParts "$moArg"
     mo::debug "Evaluate variable ($moArg, $MO_CURRENT): ${moNameParts[*]}"
 
-    if [[ -z "${moNameParts[1]}" ]]; then
+    moName=${moArg:-$MO_CURRENT}
+
+    if [[ "$moName" == *.* ]] && [[ -z "${moName#*.}" ]]; then
+        #: A name with an empty index, such as "URL.", is unset. It is not
+        #: the whole array.
+        if [[ -n "${MO_FAIL_ON_UNSET-}" ]]; then
+            mo::error "Environment variable not set: $moName"
+        fi
+    elif [[ -z "${moNameParts[1]}" ]]; then
         if mo::isArray "${moNameParts[0]}"; then
-            eval mo::join moResult "," "\${${moNameParts[0]}[@]}"
+            #: Quote the elements so they are not split on spaces. The "+"
+            #: form works for empty arrays with "set -u" on older Bash.
+            eval "mo::join moResult \",\" \${${moNameParts[0]}[@]+\"\${${moNameParts[0]}[@]}\"}"
         else
             if mo::isVarSet "${moNameParts[0]}"; then
                 moResult=${moNameParts[0]}
@@ -1261,7 +1401,14 @@ mo::evaluateVariable() {
         fi
     else
         if mo::isArray "${moNameParts[0]}"; then
-            eval "set +u;moResult=\"\${${moNameParts[0]}[${moNameParts[1]%%.*}]}\""
+            #: Use the whole index when it exists, so keys of associative
+            #: arrays may have dots. Otherwise, only use the part before the
+            #: first dot, as previous versions did.
+            if ! mo::isArrayIndexValid "${moNameParts[0]}" "${moNameParts[1]}"; then
+                moNameParts[1]=${moNameParts[1]%%.*}
+            fi
+
+            eval "set +u;moResult=\"\${${moNameParts[0]}[${moNameParts[1]}]}\""
         else
             mo::error "Unable to index a scalar as an array: $moArg"
         fi
@@ -1333,7 +1480,7 @@ mo::findVariableName() {
 #
 # $1    - Variable name to receive the joined content
 # $2    - Joiner
-# $3-@ - Elements to join
+# $3-@ - Elements to join, may be none
 #
 # Returns nothing.
 mo::join() {
@@ -1341,8 +1488,13 @@ mo::join() {
 
     target=$1
     joiner=$2
-    result=$3
-    shift 3
+    result=${3-}
+    shift 2
+
+    #: The first element is already in the result.
+    if [[ $# -gt 0 ]]; then
+        shift
+    fi
 
     for part in "$@"; do
         result="$result$joiner$part"
@@ -2026,12 +2178,17 @@ mo::tokenizeTagContentsSingleQuote() {
 }
 
 
-# Save the original command's path for usage later
-MO_ORIGINAL_COMMAND="$(cd "${BASH_SOURCE[0]%/*}" || exit 1; pwd)/${BASH_SOURCE[0]##*/}"
-MO_VERSION="3.2.0"
-
-# If sourced, load all functions.
-# If executed, perform the actions as expected.
-if [[ "$0" == "${BASH_SOURCE[0]}" ]] || [[ -z "${BASH_SOURCE[0]}" ]]; then
-    mo "$@"
+# The full path of the file that defined these functions, which holds the
+# --help message. Works when the file is in the current directory too
+# (BASH_SOURCE[0] is then a name without a slash).
+if [[ "${BASH_SOURCE[0]}" == */* ]]; then
+    MO_ORIGINAL_COMMAND="$(cd "${BASH_SOURCE[0]%/*}/" && pwd)/${BASH_SOURCE[0]##*/}"
+else
+    MO_ORIGINAL_COMMAND="$PWD/${BASH_SOURCE[0]}"
 fi
+
+MO_VERSION="4.0.0"
+
+# --- bpm bundle: end of bundled libraries ---
+
+sourced::isSourced || mo "$@"
