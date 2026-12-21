@@ -1,12 +1,16 @@
 name: CI
 on: [push]
+permissions:
+  contents: read
 jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v1
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Run tests
         run: ./run-tests
       - name: Run against spec
@@ -15,7 +19,13 @@ jobs:
         run: python3 -m json.tool bpkg.json > /dev/null
       - name: Check bpm install and bpm::include
         run: |
-          curl -fsSL https://raw.githubusercontent.com/bpm-rocks/bpm/master/bpm -o "$RUNNER_TEMP/bpm"
+          # bpm is pinned to a release tag and checked against its SHA-256.
+          # To update, change both BPM_TAG and BPM_SHA256; get the new hash with
+          #   curl -fsSL https://raw.githubusercontent.com/bpm-rocks/bpm/TAG/bpm | sha256sum
+          BPM_TAG=2.1.0
+          BPM_SHA256=31cdfc526ae1f9d158111cc9498e1aaf72ce86177498b0874f85cd5998b16d81
+          curl -fsSL "https://raw.githubusercontent.com/bpm-rocks/bpm/$BPM_TAG/bpm" -o "$RUNNER_TEMP/bpm"
+          echo "$BPM_SHA256  $RUNNER_TEMP/bpm" | sha256sum -c -
           chmod 755 "$RUNNER_TEMP/bpm"
           export PATH="$RUNNER_TEMP:$PATH"
           project=$(mktemp -d)
