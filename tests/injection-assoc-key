@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+requireAssociativeArrays
+
+# Keys of associative arrays from the template must never run as code, and
+# keys with special characters work.
+# Relative to tests/; a name without dots, which would split the tag name.
+export marker="injection_marker_$$"
+rm -f "$marker"
+declare -A hash=([k]=v ["a b"]=space ["]"]=bracket ["@"]=at)
+template() {
+    echo -n "[{{hash.\`touch\$IFS\$marker\`}}]"
+    echo -n "[{{(\"hash.\" \"\$(touch \$marker)\")}}]"
+    echo -n "[{{#hash}}{{\`touch\$IFS\$marker\`}}{{/hash}}]"
+    echo -n "[{{hash.k}}][{{hash.@}}][{{(\"hash.\" \"a b\")}}][{{(\"hash.\" \"]\")}}]"
+}
+export expected="[][][][v][at][space][bracket]"
+
+runTest
+result=$?
+
+if [[ -e "$marker" ]]; then
+    echo "Template text was run as code"
+    rm -f "$marker"
+    exit 1
+fi
+
+exit "$result"

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+# Text from the template that is used as an array index must never run as
+# code. Each of these tried to create the file before 4.0.0.
+# Relative to tests/; a name without dots, which would split the tag name.
+export marker="injection_marker_$$"
+rm -f "$marker"
+list=(a b)
+template() {
+    echo -n "[{{list.\`touch\$IFS\$marker\`}}]"
+    echo -n "[{{(\"list.\" \"\$(touch \$marker)\")}}]"
+    echo -n "[{{#list}}{{\`touch\$IFS\$marker\`}}{{/list}}]"
+    echo -n "[{{list.1}}]"
+}
+export expected="[][][][b]"
+
+runTest
+result=$?
+
+if [[ -e "$marker" ]]; then
+    echo "Template text was run as code"
+    rm -f "$marker"
+    exit 1
+fi
+
+exit "$result"

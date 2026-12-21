@@ -1003,22 +1003,26 @@ mo::isArray() {
 #
 # Returns true (0) if everything was ok, 1 if there's any condition that fails.
 mo::isArrayIndexValid() {
-    local moDeclare moTest
+    local moDeclare moTest moIndex
 
-    moDeclare=$(declare -p "$1")
+    moDeclare=$(declare -p "$1" 2> /dev/null) || return 1
     moTest=""
+    moIndex=$2
 
+    #: The index comes from the template. It is passed to eval as a variable
+    #: reference ($moIndex), never as text, so it is not run as code. $1 is
+    #: safe: declare -p only succeeds for a real variable name.
     if [[ "${moDeclare:0:10}" == "declare -a" ]]; then
         #: Numerically indexed array - must check if the index looks like a
         #: number because using a string to index a numerically indexed array
         #: will appear like it worked.
-        if [[ "$2" == "0" ]] || [[ "$2" =~ ^[1-9][0-9]*$ ]]; then
+        if [[ "$moIndex" == "0" ]] || [[ "$moIndex" =~ ^[1-9][0-9]*$ ]]; then
             #: Index looks like a number
-            eval "moTest=\"\${$1[$2]+ok}\""
+            eval "moTest=\"\${$1[\$moIndex]+ok}\""
         fi
     elif [[ "${moDeclare:0:10}" == "declare -A" ]]; then
         #: Associative array
-        eval "moTest=\"\${$1[$2]+ok}\""
+        eval "moTest=\"\${$1[\$moIndex]+ok}\""
     fi
 
     if [[ -n "$moTest" ]]; then
@@ -1032,7 +1036,7 @@ mo::isArrayIndexValid() {
 # Bash 4.2 and newer support `test -v`. BASH_VERSION is always set, so the
 # test only fails where `-v` is not supported. This must not use `[[`;
 # otherwise Bash 3.2 fails to parse the file.
-if test -v BASH_VERSION &> /dev/null; then
+if { test -v BASH_VERSION; } 2> /dev/null; then
     # Internal: Determine if a variable is assigned, even if it is assigned an empty
     # value.
     #
@@ -1292,7 +1296,7 @@ mo::evaluateKey() {
 #
 # Returns nothing.
 mo::evaluateVariable() {
-    local moResult moArg moNameParts moName
+    local moResult moArg moNameParts moName moIndex
 
     moArg=$2
     moResult=""
@@ -1325,11 +1329,18 @@ mo::evaluateVariable() {
             #: Use the whole index when it exists, so keys of associative
             #: arrays may have dots. Otherwise, only use the part before the
             #: first dot, as previous versions did.
-            if ! mo::isArrayIndexValid "${moNameParts[0]}" "${moNameParts[1]}"; then
-                moNameParts[1]=${moNameParts[1]%%.*}
+            moIndex=${moNameParts[1]}
+
+            if ! mo::isArrayIndexValid "${moNameParts[0]}" "$moIndex"; then
+                moIndex=${moIndex%%.*}
             fi
 
-            eval "set +u;moResult=\"\${${moNameParts[0]}[${moNameParts[1]}]}\""
+            #: Only existing elements are read, and the index is passed to
+            #: eval as a variable reference, so text from the template is
+            #: never run as code. A missing element is an empty string.
+            if mo::isArrayIndexValid "${moNameParts[0]}" "$moIndex"; then
+                eval "moResult=\"\${${moNameParts[0]}[\$moIndex]}\""
+            fi
         else
             mo::error "Unable to index a scalar as an array: $moArg"
         fi

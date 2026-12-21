@@ -219,6 +219,12 @@ Bash 3.2 and other limits
 `run-spec` runs the official [Mustache spec](https://github.com/mustache/spec); `run-spec.js` lists the spec tests that are skipped or changed for these reasons.
 
 
+Security
+--------
+
+Render templates that you trust. Template text is not run as code, but a template can read any variable in the environment, call any shell function that is defined (with `--allow-function-arguments`, with arguments it chooses), and include any file the user can read as a partial, such as `{{> /etc/passwd}}`. `--source=FILE` runs FILE as Bash. Run `mo` in a clean environment (`env -i`) when the data should be limited.
+
+
 Upgrading from 3.x
 ------------------
 
@@ -226,6 +232,7 @@ Upgrading from 3.x
 * A name with an empty key, such as `{{list.}}`, is unset (an error with `--fail-not-set`). Before, it was the whole array joined with commas.
 * Keys of associative arrays may contain dots: `{{hosts.foo.com}}` and `{{.}}` in a loop give the value of the key `foo.com`. Before, the key was cut at the first dot.
 * An array used as a value keeps elements with spaces whole (`one two,three`, not `one,two,three`), and an empty array is empty instead of an error.
+* Array indexes from a template are never run as code. Before, a template such as ``{{list.`command`}}`` ran the command when `list` was an array. An index of an indexed array must be a number: `{{list.x}}` is empty instead of using the variable `x` as a number.
 * `-f` works as the short form of `--fail-on-file`, as `--help` always said; `-p` still works.
 * The Docker image passes its arguments to `mo`, so `docker run IMAGE file` and `docker run IMAGE --help` work.
 * bpm installs `sourced` with `mo`; it is only used by the `mo` command.
