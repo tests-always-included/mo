@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# An inverted section that is never closed is an error.
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+unset x
+export returnCode=1
+export template="Hi {{^ x }}there"
+export expected=$'ERROR: Unclosed section: {{^x}}\nERROR STARTS NEAR: "{{^ x }}there"\n'
+
+runTest

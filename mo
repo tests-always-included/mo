@@ -8,7 +8,7 @@
 #     source: https://github.com/bpm-rocks/sourced/archive/refs/tags/1.0.0.tar.gz
 #     sha256: 54b932247db8f27204c4c7ebe2e15cdd8da0c7565576d73a27b39eb2c33b684d
 #
-#   mo 4.0.0
+#   mo 4.1.0
 #     source: this project
 
 #
@@ -81,7 +81,7 @@ sourced::isSourced() {
 
 # --- bpm bundle: end of bundled libraries ---
 
-# --- bpm bundle: mo 4.0.0, libmo ---
+# --- bpm bundle: mo 4.1.0, libmo ---
 #!/usr/bin/env bash
 #
 # Mo: Mustache templates in pure Bash. This is the library.
@@ -691,11 +691,18 @@ mo::parseInternal() {
 #
 # Returns nothing
 mo::parseBlock() {
-    local moInvertBlock moTokens moTokensString
+    local moInvertBlock moTokens moTokensString moOpenTag moNear moUnparsed
 
     moInvertBlock=$1
+    #: Keep the opening tag for error messages: where it starts and how it is
+    #: written, such as {{#name}}.
+    moNear="$MO_OPEN_DELIMITER${MO_UNPARSED:0:40}"
+    moOpenTag=${MO_UNPARSED:0:1}
     MO_UNPARSED=${MO_UNPARSED:1}
+    moUnparsed=$MO_UNPARSED
     mo::tokenizeTagContents moTokens "$MO_CLOSE_DELIMITER"
+    mo::trimWhitespace moUnparsed "${moUnparsed:0:$((${#moUnparsed} - ${#MO_UNPARSED}))}"
+    moOpenTag="$MO_OPEN_DELIMITER$moOpenTag$moUnparsed$MO_CLOSE_DELIMITER"
     MO_UNPARSED=${MO_UNPARSED#"$MO_CLOSE_DELIMITER"}
     mo::tokensToString moTokensString "${moTokens[@]:1}"
     mo::debug "Parsing block: $moTokensString"
@@ -710,11 +717,11 @@ mo::parseBlock() {
     mo::evaluateCommandTokens moTokens "${moTokens[@]:1}"
 
     if [[ "${moTokens[0]:-}" == "NAME" ]] && mo::isFunction "${moTokens[1]}"; then
-        mo::parseBlockFunction "$moInvertBlock" "$moTokensString" "${moTokens[@]}"
+        mo::parseBlockFunction "$moInvertBlock" "$moTokensString" "$moOpenTag" "$moNear" "${moTokens[@]}"
     elif [[ "${moTokens[0]:-}" == "NAME" ]] && mo::isArray "${moTokens[1]}"; then
-        mo::parseBlockArray "$moInvertBlock" "$moTokensString" "${moTokens[@]}"
+        mo::parseBlockArray "$moInvertBlock" "$moTokensString" "$moOpenTag" "$moNear" "${moTokens[@]}"
     else
-        mo::parseBlockValue "$moInvertBlock" "$moTokensString" ${moTokens[@]+"${moTokens[@]}"}
+        mo::parseBlockValue "$moInvertBlock" "$moTokensString" "$moOpenTag" "$moNear" ${moTokens[@]+"${moTokens[@]}"}
     fi
 }
 
@@ -722,18 +729,23 @@ mo::parseBlock() {
 # Internal: Handle parsing a block whose first argument is a function
 #
 # $1 - Invert condition ("true" or "false")
-# $2-@ - The parsed tokens from inside the block tags
+# $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+# $3 - The opening tag as written, for error messages
+# $4 - Template text starting at the opening tag, for error messages
+# $5-@ - The parsed tokens from inside the block tags
 #
 # Returns nothing
 mo::parseBlockFunction() {
-    local moTarget moInvertBlock moTokens moTemp moUnparsed moTokensString
+    local moTarget moInvertBlock moTokens moTemp moUnparsed moTokensString moOpenTag moNear
 
     moInvertBlock=$1
     moTokensString=$2
-    shift 2
+    moOpenTag=$3
+    moNear=$4
+    shift 4
     moTokens=(${@+"$@"})
     mo::debug "Parsing block function: $moTokensString"
-    mo::getContentUntilClose moTemp "$moTokensString"
+    mo::getContentUntilClose moTemp "$moTokensString" "$moOpenTag" "$moNear"
     #: Pass unparsed content to the function.
     #: Keep the updated delimiters if they changed.
 
@@ -749,20 +761,25 @@ mo::parseBlockFunction() {
 # Internal: Handle parsing a block whose first argument is an array
 #
 # $1 - Invert condition ("true" or "false")
-# $2-@ - The parsed tokens from inside the block tags
+# $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+# $3 - The opening tag as written, for error messages
+# $4 - Template text starting at the opening tag, for error messages
+# $5-@ - The parsed tokens from inside the block tags
 #
 # Returns nothing
 mo::parseBlockArray() {
-    local moInvertBlock moTokens moResult moArrayName moArrayIndexes moArrayIndex moTemp moUnparsed moOpenDelimiterBefore moCloseDelimiterBefore moOpenDelimiterAfter moCloseDelimiterAfter moParsed moTokensString moCurrent
+    local moInvertBlock moTokens moResult moArrayName moArrayIndexes moArrayIndex moTemp moUnparsed moOpenDelimiterBefore moCloseDelimiterBefore moOpenDelimiterAfter moCloseDelimiterAfter moParsed moTokensString moCurrent moOpenTag moNear
 
     moInvertBlock=$1
     moTokensString=$2
-    shift 2
+    moOpenTag=$3
+    moNear=$4
+    shift 4
     moTokens=(${@+"$@"})
     mo::debug "Parsing block array: $moTokensString"
     moOpenDelimiterBefore=$MO_OPEN_DELIMITER
     moCloseDelimiterBefore=$MO_CLOSE_DELIMITER
-    mo::getContentUntilClose moTemp "$moTokensString"
+    mo::getContentUntilClose moTemp "$moTokensString" "$moOpenTag" "$moNear"
     moOpenDelimiterAfter=$MO_OPEN_DELIMITER
     moCloseDelimiterAfter=$MO_CLOSE_DELIMITER
     moArrayName=${moTokens[1]}
@@ -810,20 +827,25 @@ mo::parseBlockArray() {
 # Internal: Handle parsing a block whose first argument is a value
 #
 # $1 - Invert condition ("true" or "false")
-# $2-@ - The parsed tokens from inside the block tags
+# $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+# $3 - The opening tag as written, for error messages
+# $4 - Template text starting at the opening tag, for error messages
+# $5-@ - The parsed tokens from inside the block tags
 #
 # Returns nothing
 mo::parseBlockValue() {
-    local moInvertBlock moTokens moResult moUnparsed moOpenDelimiterBefore moOpenDelimiterAfter moCloseDelimiterBefore moCloseDelimiterAfter moParsed moTemp moTokensString moCurrent
+    local moInvertBlock moTokens moResult moUnparsed moOpenDelimiterBefore moOpenDelimiterAfter moCloseDelimiterBefore moCloseDelimiterAfter moParsed moTemp moTokensString moCurrent moOpenTag moNear
 
     moInvertBlock=$1
     moTokensString=$2
-    shift 2
+    moOpenTag=$3
+    moNear=$4
+    shift 4
     moTokens=(${@+"$@"})
     mo::debug "Parsing block value: $moTokensString"
     moOpenDelimiterBefore=$MO_OPEN_DELIMITER
     moCloseDelimiterBefore=$MO_CLOSE_DELIMITER
-    mo::getContentUntilClose moTemp "$moTokensString"
+    mo::getContentUntilClose moTemp "$moTokensString" "$moOpenTag" "$moNear"
     moOpenDelimiterAfter=$MO_OPEN_DELIMITER
     moCloseDelimiterAfter=$MO_CLOSE_DELIMITER
 
@@ -1746,15 +1768,26 @@ mo::escape() {
 # removes the content + the end tag from MO_UNPARSED. This can change the
 # delimiters, adjusting MO_OPEN_DELIMITER and MO_CLOSE_DELIMITER.
 #
+# Fails when a closing tag does not match the section, or when the template
+# ends before every section is closed.
+#
 # $1 - Destination variable name
 # $2 - Token string to match for a closing tag
+# $3 - The opening tag as written, such as {{#name}}, for error messages
+# $4 - Template text starting at the opening tag, for error messages
 #
 # Returns nothing.
 mo::getContentUntilClose() {
-    local moChunk moResult moTemp moTokensString moTokens moTarget moTagStack moResultTemp
+    local moChunk moResult moTemp moTokensString moTokens moTarget moTagStack moResultTemp moTagOpen moTagName moTagNear moNear moName moMessage moI
 
     moTarget=$1
+    #: The open sections, innermost first: their tokens, the opening tag, the
+    #: name as written and the template text starting at the opening tag.
     moTagStack=("$2")
+    moTagOpen=("$3")
+    moTagName=("${3:${#MO_OPEN_DELIMITER} + 1}")
+    moTagName=("${moTagName[0]:0:${#moTagName[0]} - ${#MO_CLOSE_DELIMITER}}")
+    moTagNear=("$4")
     mo::debug "Get content until close tag: ${moTagStack[0]}"
     moResult=""
 
@@ -1771,24 +1804,20 @@ mo::getContentUntilClose() {
             mo::debug "First character within tag: ${MO_UNPARSED:0:1}"
 
             case "$MO_UNPARSED" in
-                '#'*)
+                '#'* | '^'*)
                     #: Increase block
-                    moResultTemp="$moResultTemp${MO_UNPARSED:0:1}"
+                    moNear="$moResultTemp${MO_UNPARSED:0:40}"
+                    moChunk=${MO_UNPARSED:0:1}
+                    moResultTemp="$moResultTemp$moChunk"
                     MO_UNPARSED=${MO_UNPARSED:1}
                     mo::getContentTrim moTemp
                     mo::getContentWithinTag moTemp "$MO_CLOSE_DELIMITER"
                     moResultTemp="$moResultTemp${moTemp[0]}"
+                    mo::trimWhitespace moName "${moTemp[0]%"$MO_CLOSE_DELIMITER"}"
                     moTagStack=("${moTemp[1]}" "${moTagStack[@]}")
-                    ;;
-
-                '^'*)
-                    #: Increase block
-                    moResultTemp="$moResultTemp${MO_UNPARSED:0:1}"
-                    MO_UNPARSED=${MO_UNPARSED:1}
-                    mo::getContentTrim moTemp
-                    mo::getContentWithinTag moTemp "$MO_CLOSE_DELIMITER"
-                    moResultTemp="$moResultTemp${moTemp[0]}"
-                    moTagStack=("${moTemp[1]}" "${moTagStack[@]}")
+                    moTagOpen=("$MO_OPEN_DELIMITER$moChunk$moName$MO_CLOSE_DELIMITER" "${moTagOpen[@]}")
+                    moTagName=("$moName" "${moTagName[@]}")
+                    moTagNear=("$moNear" "${moTagNear[@]}")
                     ;;
 
                 '>'*)
@@ -1806,17 +1835,20 @@ mo::getContentUntilClose() {
                     MO_UNPARSED=${MO_UNPARSED:1}
                     mo::getContentTrim moTemp
                     mo::getContentWithinTag moTemp "$MO_CLOSE_DELIMITER"
-                    
+
                     if [[ "${moTagStack[0]}" == "${moTemp[1]}" ]]; then
                         moResultTemp="$moResultTemp${moTemp[0]}"
                         moTagStack=("${moTagStack[@]:1}")
+                        moTagOpen=("${moTagOpen[@]:1}")
+                        moTagName=("${moTagName[@]:1}")
+                        moTagNear=("${moTagNear[@]:1}")
 
                         if [[ "${#moTagStack[@]}" -eq 0 ]]; then
                             #: Erase all portions of the close tag
                             moResultTemp=""
                         fi
                     else
-                        mo::errorNear "Unbalanced closing tag, expected: ${moTagStack[0]}" "${moTemp[0]}${MO_UNPARSED}"
+                        mo::errorNear "Unbalanced closing tag, expected: $MO_OPEN_DELIMITER/${moTagName[0]}$MO_CLOSE_DELIMITER" "$moResultTemp${moTemp[0]}${MO_UNPARSED:0:40}"
                     fi
                     ;;
 
@@ -1853,6 +1885,24 @@ mo::getContentUntilClose() {
         fi
     done
 
+    if [[ "${#moTagStack[@]}" -gt 0 ]]; then
+        #: The template ended inside a section. Name the innermost one and
+        #: point at it; list the sections it is in that are also open.
+        moMessage="Unclosed section: ${moTagOpen[0]}"
+
+        if [[ "${#moTagOpen[@]}" -gt 1 ]]; then
+            moMessage="$moMessage (inside unclosed ${moTagOpen[1]}"
+
+            for ((moI = 2; moI < ${#moTagOpen[@]}; moI++)); do
+                moMessage="$moMessage, ${moTagOpen[moI]}"
+            done
+
+            moMessage="$moMessage)"
+        fi
+
+        mo::errorNear "$moMessage" "${moTagNear[0]}"
+    fi
+
     MO_STANDALONE_CONTENT="$MO_STANDALONE_CONTENT$moResult"
 
     if mo::standaloneCheck; then
@@ -1864,6 +1914,24 @@ mo::getContentUntilClose() {
     fi
 
     local "$moTarget" && mo::indirect "$moTarget" "$moResult"
+}
+
+
+# Internal: Remove whitespace from the start and end of a string
+#
+# $1 - Destination variable
+# $2 - The string to trim
+#
+# Returns nothing.
+mo::trimWhitespace() {
+    local moResult moSpace
+
+    moResult=$2
+    moSpace=$' \t\r\n'
+    moResult=${moResult#"${moResult%%[!"$moSpace"]*}"}
+    moResult=${moResult%"${moResult##*[!"$moSpace"]}"}
+
+    local "$1" && mo::indirect "$1" "$moResult"
 }
 
 
@@ -1938,7 +2006,9 @@ mo::getContentDelimiter() {
     local moResult moTemp moOpen moClose
 
     mo::debug "Getting content for delimiter"
-    moResult=""
+    #: Skip the "=", as mo::parseDelimiter does
+    moResult=${MO_UNPARSED:0:1}
+    MO_UNPARSED=${MO_UNPARSED:1}
     mo::getContentTrim moTemp
     moResult="$moResult$moTemp"
     mo::chomp moOpen "$MO_UNPARSED"
@@ -1949,8 +2019,15 @@ mo::getContentDelimiter() {
     mo::chomp moClose "${MO_UNPARSED%%="$MO_CLOSE_DELIMITER"*}"
     MO_UNPARSED="${MO_UNPARSED:${#moClose}}"
     moResult="$moResult$moClose"
-    mo::getContentTrim moTemp
+    #: Keep everything up to and including "=" and the old close delimiter
+    moTemp=${MO_UNPARSED%%="$MO_CLOSE_DELIMITER"*}
+
+    if [[ "$moTemp" != "$MO_UNPARSED" ]]; then
+        moTemp="$moTemp=$MO_CLOSE_DELIMITER"
+    fi
+
     moResult="$moResult$moTemp"
+    MO_UNPARSED=${MO_UNPARSED:${#moTemp}}
     MO_OPEN_DELIMITER="$moOpen"
     MO_CLOSE_DELIMITER="$moClose"
 
@@ -2203,7 +2280,7 @@ else
     MO_ORIGINAL_COMMAND="$PWD/${BASH_SOURCE[0]}"
 fi
 
-MO_VERSION="4.0.0"
+MO_VERSION="4.1.0"
 
 # --- bpm bundle: end of bundled libraries ---
 

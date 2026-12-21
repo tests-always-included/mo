@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# An unclosed section in a partial is an error, even when the section that
+# includes the partial is closed.
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+export x=1
+export returnCode=1
+export template="{{#x}}{{> fixtures/unclosed-section.partial}}{{/x}}"
+export expected=$'ERROR: Unclosed section: {{#inner}}\nERROR STARTS NEAR: "{{#inner}}never closed"\n'
+
+runTest

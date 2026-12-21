@@ -16,8 +16,8 @@ jobs:
           # bpm is pinned to a release tag and checked against its SHA-256.
           # To update, change both BPM_TAG and BPM_SHA256; get the new hash with
           #   curl -fsSL https://raw.githubusercontent.com/bpm-rocks/bpm/TAG/bpm | sha256sum
-          BPM_TAG=2.1.0
-          BPM_SHA256=31cdfc526ae1f9d158111cc9498e1aaf72ce86177498b0874f85cd5998b16d81
+          BPM_TAG=2.1.1
+          BPM_SHA256=89b6b3d719b8bf3ac41ecda6eb36ad8fa4011082e0830b6eddb3dfd76aa87db9
           mkdir -p "$RUNNER_TEMP/bin"
           curl -fsSL "https://raw.githubusercontent.com/bpm-rocks/bpm/$BPM_TAG/bpm" -o "$RUNNER_TEMP/bin/bpm"
           echo "$BPM_SHA256  $RUNNER_TEMP/bin/bpm" | sha256sum -c -

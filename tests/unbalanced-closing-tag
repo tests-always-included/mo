@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# A closing tag that does not match the open section shows the closing tag that
+# was expected, as it would be written.
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+export a=1 b=1
+export returnCode=1
+export template="{{#a}}{{#b}}text{{/a}}{{/b}}"
+export expected=$'ERROR: Unbalanced closing tag, expected: {{/b}}\nERROR STARTS NEAR: "{{/a}}{{/b}}"\n'
+
+runTest || exit 1
+
+# A computed name is shown as written.
+export template="{{=<% %>=}}<%#( \"URL.\" . )%>text<%/URL%>"
+export expected=$'ERROR: Unbalanced closing tag, expected: <%/( "URL." . )%>\nERROR STARTS NEAR: "<%/URL%>"\n'
+
+runTest

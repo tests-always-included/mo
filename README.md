@@ -28,7 +28,7 @@ Installation
     mv mo ~/.local/bin/
     echo "works" | mo
 
-To pin a release, use the tag instead of `master`, such as `.../mo/4.0.0/mo`. The same file can be copied into a project and sourced; see [Using mo in a script](#using-mo-in-a-script).
+To pin a release, use the tag instead of `master`, such as `.../mo/4.1.0/mo`. The same file can be copied into a project and sourced; see [Using mo in a script](#using-mo-in-a-script).
 
 
 ### bpm
@@ -57,8 +57,8 @@ To pin a release, use the tag instead of `master`, such as `.../mo/4.0.0/mo`. Th
 
 Images are published to the GitHub Container Registry for each release. Templates come from stdin or from files you mount; variables come from `-e`.
 
-    echo 'Hi {{NAME}}' | docker run --rm -i -e NAME=you ghcr.io/tests-always-included/mo:4.0.0
-    docker run --rm -v "$PWD:/data" -e NAME=you ghcr.io/tests-always-included/mo:4.0.0 /data/template
+    echo 'Hi {{NAME}}' | docker run --rm -i -e NAME=you ghcr.io/tests-always-included/mo:4.1.0
+    docker run --rm -v "$PWD:/data" -e NAME=you ghcr.io/tests-always-included/mo:4.1.0 /data/template
 
 
 Command line
@@ -82,7 +82,15 @@ Each FILE is rendered in turn and written to stdout. Without files, the template
 | `-h`, `--help` | Show the help and `MO_VERSION`. |
 | `--` | The arguments after this are files, even if they start with `-`. |
 
-`mo` exits with 1 on errors, such as an unknown option, an unbalanced tag, or one of the failures turned on above. With `--fail-on-function`, it exits with the function's status.
+`mo` exits with 1 on errors, such as an unknown option, an unbalanced tag, a section that is not closed, or one of the failures turned on above. With `--fail-on-function`, it exits with the function's status.
+
+Errors are written to stderr, most with the template text near the problem:
+
+    $ echo 'Hi {{#name}}there' | mo
+    ERROR: Unclosed section: {{#name}}
+    ERROR STARTS NEAR: $'{{#name}}there\n'
+
+The whole output is rendered before any of it is written, so after an error nothing is written to stdout. When `mo` is loaded into a script, the `mo` function returns 1 instead, because it runs in a subshell. An error in a template that a function renders with `mo::parse` makes that function fail; see `--fail-on-function`.
 
 A command can only receive exported strings in its environment. To use arrays and functions, load `mo` into your script instead.
 
@@ -222,7 +230,15 @@ Bash 3.2 and other limits
 Security
 --------
 
-Render templates that you trust. Template text is not run as code, but a template can read any variable in the environment, call any shell function that is defined (with `--allow-function-arguments`, with arguments it chooses), and include any file the user can read as a partial, such as `{{> /etc/passwd}}`. `--source=FILE` runs FILE as Bash. Run `mo` in a clean environment (`env -i`) when the data should be limited.
+Versions before 4.0.0 could run array indexes from a template as code; see the [security advisory](https://github.com/tests-always-included/mo/security/advisories/GHSA-9jcx-x4jr-8vhc). Render templates that you trust. Template text is not run as code, but a template can read any variable in the environment, call any shell function that is defined (with `--allow-function-arguments`, with arguments it chooses), and include any file the user can read as a partial, such as `{{> /etc/passwd}}`. `--source=FILE` runs FILE as Bash. Run `mo` in a clean environment (`env -i`) when the data should be limited.
+
+
+Changes in 4.1.0
+----------------
+
+* A section that is not closed, such as `{{#name}}` with no `{{/name}}`, is an error. This was never valid Mustache; before, the template was rendered as if the section ended at the end of the template.
+* A closing tag that does not match shows the tag that was expected, such as `Unbalanced closing tag, expected: {{/name}}`.
+* Delimiters can be changed inside a section. Before, a section with `{{=<% %>=}}` inside it failed with "Unbalanced close tag".
 
 
 Upgrading from 3.x

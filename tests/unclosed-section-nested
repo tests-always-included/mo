@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The innermost unclosed section is named and pointed at; the sections around
+# it that are also unclosed are listed. Closed sections are not.
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+export a=1 c=1
+export returnCode=1
+export template="{{#a}}{{^b}}{{#done}}{{/done}}{{#c}}text{{#d}}{{/d}}"
+export expected=$'ERROR: Unclosed section: {{#c}} (inside unclosed {{^b}}, {{#a}})\nERROR STARTS NEAR: "{{#c}}text{{#d}}{{/d}}"\n'
+
+runTest

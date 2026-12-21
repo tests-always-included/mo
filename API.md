@@ -186,7 +186,10 @@ Returns nothing
 Internal: Handle parsing a block whose first argument is a function
 
 * $1 - Invert condition ("true" or "false")
-* $2-@ - The parsed tokens from inside the block tags
+* $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+* $3 - The opening tag as written, for error messages
+* $4 - Template text starting at the opening tag, for error messages
+* $5-@ - The parsed tokens from inside the block tags
 
 Returns nothing
 
@@ -197,7 +200,10 @@ Returns nothing
 Internal: Handle parsing a block whose first argument is an array
 
 * $1 - Invert condition ("true" or "false")
-* $2-@ - The parsed tokens from inside the block tags
+* $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+* $3 - The opening tag as written, for error messages
+* $4 - Template text starting at the opening tag, for error messages
+* $5-@ - The parsed tokens from inside the block tags
 
 Returns nothing
 
@@ -208,7 +214,10 @@ Returns nothing
 Internal: Handle parsing a block whose first argument is a value
 
 * $1 - Invert condition ("true" or "false")
-* $2-@ - The parsed tokens from inside the block tags
+* $2 - The tokens of the opening tag as a string (see mo::tokensToString)
+* $3 - The opening tag as written, for error messages
+* $4 - Template text starting at the opening tag, for error messages
+* $5-@ - The parsed tokens from inside the block tags
 
 Returns nothing
 
@@ -543,8 +552,23 @@ Returns nothing
 
 Internal: Get the content up to the end of the block by minimally parsing and balancing blocks. Returns the content before the end tag to the caller and removes the content + the end tag from MO_UNPARSED. This can change the delimiters, adjusting MO_OPEN_DELIMITER and MO_CLOSE_DELIMITER.
 
+Fails when a closing tag does not match the section, or when the template ends before every section is closed.
+
 * $1 - Destination variable name
 * $2 - Token string to match for a closing tag
+* $3 - The opening tag as written, such as {{#name}}, for error messages
+* $4 - Template text starting at the opening tag, for error messages
+
+Returns nothing.
+
+
+`mo::trimWhitespace()`
+----------------------
+
+Internal: Remove whitespace from the start and end of a string
+
+* $1 - Destination variable
+* $2 - The string to trim
 
 Returns nothing.
 

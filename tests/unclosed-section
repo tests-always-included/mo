@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# A section that is never closed is an error. Before 4.1.0 the template was
+# rendered as if the section ended at the end of the template.
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+export x=1
+export returnCode=1
+export template="Hi {{#x}}there"
+export expected=$'ERROR: Unclosed section: {{#x}}\nERROR STARTS NEAR: "{{#x}}there"\n'
+
+runTest

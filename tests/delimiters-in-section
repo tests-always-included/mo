@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Delimiters can change inside a section, and the section is closed with the
+# delimiters in effect at its end. Before 4.1.0 this was an error.
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+export a=1 b=1 x=X
+export template="{{#a}}{{=<% %>=}}<%#b%>[<%x%>]<%/b%><%={{ }}=%>{{x}}{{/a}}{{#a}}{{= | | =}}|x||/a|"
+export expected="[X]XX"
+
+runTest

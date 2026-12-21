@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Unclosed sections are reported with the delimiters in effect when they were
+# opened, including after the delimiters change inside a section.
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+export a=1 b=1
+export returnCode=1
+export template="{{#a}}{{=<% %>=}}<%# b %>text<%/b%>{{/a}}"
+export expected=$'ERROR: Unclosed section: {{#a}}\nERROR STARTS NEAR: "{{#a}}{{=<% %>=}}<%# b %>text<%/b%>{{/a}"\n'
+
+runTest || exit 1
+
+export template="{{=<% %>=}}<%#a%><%^b%>text"
+export expected=$'ERROR: Unclosed section: <%^b%> (inside unclosed <%#a%>)\nERROR STARTS NEAR: "<%^b%>text"\n'
+
+runTest

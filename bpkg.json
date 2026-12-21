@@ -1,6 +1,6 @@
 {
   "name": "mo",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "description": "Mustache templates in pure Bash",
   "repo": "tests-always-included/mo",
   "scripts": [
