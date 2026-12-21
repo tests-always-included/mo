@@ -26,6 +26,11 @@
 # Running the built file runs mo. Sourcing it only defines the functions and
 # variables, as sourcing libmo does.
 
+# libmo disables these for the whole file, but in the built file its
+# directive comes after other code, so it is repeated here:
+# SC2030/SC2031 - variables modified in a subshell (mo runs in one on purpose).
+# shellcheck disable=SC2030,SC2031
+
 
 # --- bpm bundle: sourced 1.0.0, libsourced ---
 #!/usr/bin/env bash
