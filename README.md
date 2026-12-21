@@ -71,15 +71,15 @@ Each FILE is rendered in turn and written to stdout. Without files, the template
 | Option | Description |
 |--------|-------------|
 | `--allow-function-arguments` | Pass the arguments in a tag to the function as `$1`, `$2` and so on. Same as `MO_ALLOW_FUNCTION_ARGUMENTS`. |
-| `-d`, `--debug` | Write debug information to stderr. Same as `MO_DEBUG`. |
-| `-u`, `--fail-not-set` | Fail when a variable is not set, instead of using an empty string. Same as `MO_FAIL_ON_UNSET`. |
-| `-x`, `--fail-on-function` | Fail when a function returns a non-zero status. Same as `MO_FAIL_ON_FUNCTION`. |
-| `-f`, `-p`, `--fail-on-file` | Fail when a file or partial does not exist. Same as `MO_FAIL_ON_FILE`. |
-| `-e`, `--false` | Treat the string "false" as empty in sections. Same as `MO_FALSE_IS_EMPTY`. |
-| `-s=FILE`, `--source=FILE` | Source FILE (a Bash script with variable assignments) before rendering. Can be used more than once. Fails when FILE does not exist. |
-| `-o=DELIM`, `--open=DELIM` | Set the opening delimiter. Default `{{`. |
-| `-c=DELIM`, `--close=DELIM` | Set the closing delimiter. Default `}}`. |
-| `-h`, `--help` | Show the help and `MO_VERSION`. |
+| `-d`<br>`--debug` | Write debug information to stderr. Same as `MO_DEBUG`. |
+| `-u`<br>`--fail-not-set` | Fail when a variable is not set, instead of using an empty string. Same as `MO_FAIL_ON_UNSET`. |
+| `-x`<br>`--fail-on-function` | Fail when a function returns a non-zero status. Same as `MO_FAIL_ON_FUNCTION`. |
+| `-f`<br>`-p`<br>`--fail-on-file` | Fail when a file or partial does not exist. Same as `MO_FAIL_ON_FILE`. |
+| `-e`<br>`--false` | Treat the string "false" as empty in sections. Same as `MO_FALSE_IS_EMPTY`. |
+| `-s=FILE`<br>`--source=FILE` | Source FILE (a Bash script with variable assignments) before rendering. Can be used more than once. Fails when FILE does not exist. |
+| `-o=DELIM`<br>`--open=DELIM` | Set the opening delimiter. Default `{{`. |
+| `-c=DELIM`<br>`--close=DELIM` | Set the closing delimiter. Default `}}`. |
+| `-h`<br>`--help` | Show the help and `MO_VERSION`. |
 | `--` | The arguments after this are files, even if they start with `-`. |
 
 `mo` exits with 1 on errors, such as an unknown option, an unbalanced tag, a section that is not closed, or one of the failures turned on above. With `--fail-on-function`, it exits with the function's status.
