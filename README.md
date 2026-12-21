@@ -28,7 +28,7 @@ Installation
     mv mo ~/.local/bin/
     echo "works" | mo
 
-To pin a release, use the tag instead of `master`, such as `.../mo/4.1.0/mo`. The same file can be copied into a project and sourced; see [Using mo in a script](#using-mo-in-a-script).
+To pin a release, use the tag instead of `master`, such as `.../mo/4.1.1/mo`. The same file can be copied into a project and sourced; see [Using mo in a script](#using-mo-in-a-script).
 
 
 ### bpm
@@ -57,8 +57,8 @@ To pin a release, use the tag instead of `master`, such as `.../mo/4.1.0/mo`. Th
 
 Images are published to the GitHub Container Registry for each release. Templates come from stdin or from files you mount; variables come from `-e`.
 
-    echo 'Hi {{NAME}}' | docker run --rm -i -e NAME=you ghcr.io/tests-always-included/mo:4.1.0
-    docker run --rm -v "$PWD:/data" -e NAME=you ghcr.io/tests-always-included/mo:4.1.0 /data/template
+    echo 'Hi {{NAME}}' | docker run --rm -i -e NAME=you ghcr.io/tests-always-included/mo:4.1.1
+    docker run --rm -v "$PWD:/data" -e NAME=you ghcr.io/tests-always-included/mo:4.1.1 /data/template
 
 
 Command line
@@ -233,6 +233,13 @@ Security
 Versions before 4.0.0 could run array indexes from a template as code; see the [security advisory](https://github.com/tests-always-included/mo/security/advisories/GHSA-9jcx-x4jr-8vhc). Render templates that you trust. Template text is not run as code, but a template can read any variable in the environment, call any shell function that is defined (with `--allow-function-arguments`, with arguments it chooses), and include any file the user can read as a partial, such as `{{> /etc/passwd}}`. `--source=FILE` runs FILE as Bash. Run `mo` in a clean environment (`env -i`) when the data should be limited.
 
 
+Changes in 4.1.1
+----------------
+
+* `mo` is now under the standard [MIT License](LICENSE.md), without the non-advertising and acknowledgment clauses.
+* The options table lists one option per line.
+
+
 Changes in 4.1.0
 ----------------
 
@@ -273,7 +280,7 @@ Please add a test that shows a bug before fixing it, keep the code working on Ba
 License
 -------
 
-`mo` is licensed under the MIT license with additional non-advertising and acknowledgment clauses: the copyright holders' names may not be used to promote products without permission, and documentation for redistributions must include the acknowledgment given in the license. See [LICENSE.md](LICENSE.md) for the full text.
+`mo` is licensed under the [MIT License](LICENSE.md).
 
 
 [Mustache]: https://mustache.github.io/

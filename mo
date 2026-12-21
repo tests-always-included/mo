@@ -8,14 +8,13 @@
 #     source: https://github.com/bpm-rocks/sourced/archive/refs/tags/1.0.0.tar.gz
 #     sha256: 54b932247db8f27204c4c7ebe2e15cdd8da0c7565576d73a27b39eb2c33b684d
 #
-#   mo 4.1.0
+#   mo 4.1.1
 #     source: this project
 
 #
 # Mo: Mustache templates in pure Bash. This is the `mo` command.
 #
-# Licensed under an MIT style license with additional non-advertising and
-# acknowledgment clauses. See LICENSE.md.
+# Licensed under the MIT license. See LICENSE.md.
 # See https://github.com/tests-always-included/mo
 #
 # This is the entry file of the command. The `mo` file at the top of the
@@ -81,7 +80,7 @@ sourced::isSourced() {
 
 # --- bpm bundle: end of bundled libraries ---
 
-# --- bpm bundle: mo 4.1.0, libmo ---
+# --- bpm bundle: mo 4.1.1, libmo ---
 #!/usr/bin/env bash
 #
 # Mo: Mustache templates in pure Bash. This is the library.
@@ -177,8 +176,7 @@ sourced::isSourced() {
 #/     met, then this will be reset to $'\n'.
 #/ MO_UNPARSED - Template content yet to make it through the parser.
 #/
-#/ Mo is under an MIT style license with additional non-advertising and
-#/ acknowledgment clauses. See LICENSE.md for the full text.
+#/ Mo is under the MIT license. See LICENSE.md for the full text.
 #/
 #/ This is open source!  Please feel free to contribute.
 #/
@@ -2280,7 +2278,7 @@ else
     MO_ORIGINAL_COMMAND="$PWD/${BASH_SOURCE[0]}"
 fi
 
-MO_VERSION="4.1.0"
+MO_VERSION="4.1.1"
 
 # --- bpm bundle: end of bundled libraries ---
 

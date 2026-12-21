@@ -93,8 +93,7 @@
 #/     met, then this will be reset to $'\n'.
 #/ MO_UNPARSED - Template content yet to make it through the parser.
 #/
-#/ Mo is under an MIT style license with additional non-advertising and
-#/ acknowledgment clauses. See LICENSE.md for the full text.
+#/ Mo is under the MIT license. See LICENSE.md for the full text.
 #/
 #/ This is open source!  Please feel free to contribute.
 #/
@@ -2196,4 +2195,4 @@ else
     MO_ORIGINAL_COMMAND="$PWD/${BASH_SOURCE[0]}"
 fi
 
-MO_VERSION="4.1.0"
+MO_VERSION="4.1.1"
