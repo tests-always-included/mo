@@ -1,4 +1,4 @@
-FROM alpine
+FROM alpine:3.25
 
 RUN apk add --no-cache bash
 ADD mo /usr/local/bin/mo

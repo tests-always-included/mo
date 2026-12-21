@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install bpm
@@ -32,6 +32,10 @@ jobs:
       # committed file.
       - name: Check the bundled command
         run: bpm bundle --check -o mo src/mo
+      - name: ShellCheck
+        run: |
+          shellcheck --version
+          shellcheck libmo src/mo mo run-tests
       - name: Run tests on Bash 5
         run: |
           bash --version | head -n 1
