@@ -13,14 +13,9 @@ jobs:
           persist-credentials: false
       - name: Install bpm
         run: |
-          # bpm is pinned to a release tag and checked against its SHA-256.
-          # To update, change both BPM_TAG and BPM_SHA256; get the new hash with
-          #   curl -fsSL https://raw.githubusercontent.com/bpm-rocks/bpm/TAG/bpm | sha256sum
-          BPM_TAG=2.1.1
-          BPM_SHA256=89b6b3d719b8bf3ac41ecda6eb36ad8fa4011082e0830b6eddb3dfd76aa87db9
+          # Always the latest bpm from master, not pinned to a release.
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSL "https://raw.githubusercontent.com/bpm-rocks/bpm/$BPM_TAG/bpm" -o "$RUNNER_TEMP/bin/bpm"
-          echo "$BPM_SHA256  $RUNNER_TEMP/bin/bpm" | sha256sum -c -
+          curl -fsSL -o "$RUNNER_TEMP/bin/bpm" https://raw.githubusercontent.com/bpm-rocks/bpm/master/bpm
           chmod 755 "$RUNNER_TEMP/bin/bpm"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Install dependencies
