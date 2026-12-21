@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+# A partial's name is relative to the directory of the file that includes it.
+# For stdin, that is the current directory. fixtures/nested/sibling.partial
+# exists to catch lookups in the wrong directory.
+failed=0
+template="{{> fixtures/nested/outer.partial}}"
+expected=$'outer [inner [sibling]]\n'
+runTest || failed=1
+
+# Files on the command line work the same way.
+arguments=(fixtures/nested/outer.partial)
+template=""
+runTest || failed=1
+
+exit "$failed"

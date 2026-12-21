@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+cd "${0%/*}" || exit 1
+. ../run-tests
+
+# The options that other tests do not cover, and the short forms.
+failed=0
+NAME=value
+fails() {
+    return 3
+}
+args() {
+    echo -n "$#:${1-}"
+}
+
+check() {
+    runTest || failed=1
+}
+
+arguments=(--open=[[ --close=]])
+template="[[NAME]] {{NAME}}"
+expected="value {{NAME}}"
+check
+
+arguments=(-o=[[ -c=]])
+check
+
+arguments=(-s=fixtures/source-multiple-1.vars)
+template="{{A}}"
+expected="from1"
+check
+
+arguments=(-e)
+template="{{#FALSE}}shown{{/FALSE}}"
+expected=""
+FALSE=false
+check
+
+arguments=(-x)
+template="{{fails}}"
+expected='ERROR: Function failed with status code 3: "fails"'$'\n'
+returnCode=3
+check
+returnCode=0
+
+arguments=()
+template="{{args 'a'}}"
+expected="0:"
+check
+
+arguments=(--allow-function-arguments)
+expected="1:a"
+check
+
+arguments=(-d)
+template="{{NAME}}"
+expected=$(echo -n "{{NAME}}" | MO_DEBUG=1 bash -c '. ../mo; NAME=value mo' 2>&1)
+check
+
+if [[ "$expected" != *"DEBUG"* ]]; then
+    echo "Expected debug output"
+    failed=1
+fi
+
+arguments=(-h)
+template=""
+expected="$(../mo --help)"$'\n'
+check
+
+exit "$failed"

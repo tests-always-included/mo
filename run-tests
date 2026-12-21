@@ -46,6 +46,7 @@ TEST_SKIPPED=77
 
 # Skip the test when this Bash does not have associative arrays.
 requireAssociativeArrays() {
+    # shellcheck disable=SC2034 # Only declared to see if Bash supports it.
     if ! ( declare -A moTestAssociative ) 2> /dev/null; then
         echo "Skipped: needs associative arrays (Bash 4+), this is Bash $BASH_VERSION"
         exit "$TEST_SKIPPED"
@@ -86,6 +87,8 @@ runTest() (
     local testTemplate testExpected testActual hardSpace len testReturnCode testFail
 
     hardSpace=" "
+    # Tests run from tests/, so this is the mo command being tested.
+    # shellcheck disable=SC1091
     . ../mo
 
     getValue testTemplate template
@@ -98,8 +101,8 @@ runTest() (
     fi
 
     testActual=$(echo -n "$testTemplate" | mo ${arguments[@]+"${arguments[@]}"} 2>&1; echo -n "$hardSpace$?")
-    testReturnCode=${testActual##*$hardSpace}
-    testActual=${testActual%$hardSpace*}
+    testReturnCode=${testActual##*"$hardSpace"}
+    testActual=${testActual%"$hardSpace"*}
     testFail=false
 
     if [[ "$testActual" != "$testExpected" ]]; then
@@ -160,7 +163,7 @@ runTests() (
             countTest "$TEST"
         done
     else
-        cd "${0%/*}"
+        cd "${0%/*}" || exit 1
         for TEST in tests/*; do
             if [[ -f "$TEST" ]]; then
                 countTest "$TEST"
@@ -178,8 +181,10 @@ runTests() (
     fi
 )
 
-# Clear test related variables
+# Clear test related variables. Tests read them through getValue.
+# shellcheck disable=SC2034
 template="Template not defined"
+# shellcheck disable=SC2034
 expected="Expected not defined"
 returnCode=0
 arguments=()
